@@ -18,6 +18,10 @@ reacción ante caídas). Manda sobre todo lo demás:
 - Con horizonte corto, a bolsa solo el dinero que no tenga fecha.
 - Si falta el perfil, pregúntalo antes de proponer compras y guárdalo en
   `cartera.json`.
+- Si el perfil tiene `repartoObjetivo` (fondos, acciones, oro, bitcoin), las
+  aportaciones van a lo que esté por debajo de su parte. Oro y bitcoin no
+  tienen flujos y la herramienta no los valora: se compran por reparto, no
+  por precio objetivo.
 
 ## 1. Foto
 
