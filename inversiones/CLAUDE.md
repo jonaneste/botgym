@@ -71,7 +71,7 @@ Claude razona con lo que dice la skill, no con el código.
 - Escenario pesimista = deja de crecer.
 - Valor según Buffett: descuento del 10 %, sin restar deuda (el beneficio del
   propietario ya va después de intereses) y sumando solo la caja neta. Por eso
-  la deuda es criterio obligatoria en su filtro de calidad: si no, una empresa
+  la deuda es criterio obligatorio en su filtro de calidad: si no, una empresa
   muy endeudada saldría barata.
 - La propuesta de aportación nunca vende.
 
