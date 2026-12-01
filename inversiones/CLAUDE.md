@@ -45,6 +45,12 @@ Cada una tiene su prueba en `mcp/prueba.mjs`.
 - **`LongTermDebt` no significa lo mismo en todas.** En NVIDIA incluye la
   parte corriente y en Adobe no. Si no hay no corriente explícita se suma la
   corriente: se prefiere sobrestimar deuda.
+- **Deuda con etiquetas propias.** T-Mobile etiqueta su deuda a largo plazo
+  con nombres de su propia taxonomía, que companyfacts no publica: solo
+  aparecían 6.300 M$ de los 83.700 M$ reales y salía con solidez perfecta.
+  Si no hay deuda a largo plazo etiquetada pero el pasivo no corriente pasa
+  del 30 % del activo, la señal pasa a «revisar deuda» y no se propone
+  comprar.
 - **Sin resultado operativo.** Zoetis no publica `OperatingIncomeLoss`; el
   EBIT se aproxima con antes de impuestos más intereses y sale una alerta.
 - **Cíclicas.** Un margen que sube desde pérdidas (Uber) no es un ciclo; lo

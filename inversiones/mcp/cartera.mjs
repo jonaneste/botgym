@@ -160,7 +160,7 @@ export function proponerAportacion(valorada, analisis, importeEUR, opciones = {}
       descartados.push({ ticker, motivo: 'sin puntuación (faltan datos)' })
       continue
     }
-    if (['exigente', 'sin valoración', 'cíclica en pico'].includes(a.senal)) {
+    if (['exigente', 'sin valoración', 'cíclica en pico', 'revisar deuda'].includes(a.senal)) {
       descartados.push({ ticker, motivo: `señal «${a.senal}»` })
       continue
     }

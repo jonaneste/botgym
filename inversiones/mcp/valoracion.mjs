@@ -363,6 +363,23 @@ export function analizar(datos, precio, opciones = {}) {
       )
     }
   }
+  // Hay empresas que etiquetan su deuda a largo plazo con nombres propios, y
+  // la SEC no los publica en companyfacts: a T-Mobile solo se le encontraban
+  // 6.300 M$ de deuda corriente de los 83.700 M$ reales, y salía con solidez
+  // perfecta y un EV/EBIT de 9 en vez de 13. Si no hay ninguna deuda a largo
+  // plazo etiquetada pero sí mucho pasivo no corriente, no se puede fiar.
+  const pasivoNoCorriente =
+    b.activos && b.pasivoCorriente !== null && b.pasivoCorriente !== undefined && b.patrimonio !== null && b.patrimonio !== undefined
+      ? b.activos - b.pasivoCorriente - b.patrimonio
+      : null
+  const deudaSospechosa =
+    !financiera && b.deudaCriterio === 'solo deuda corriente' && pasivoNoCorriente !== null && pasivoNoCorriente > 0.3 * b.activos
+  if (deudaSospechosa) {
+    alertas.push(
+      `No encuentro deuda a largo plazo etiquetada y hay ${millones(pasivoNoCorriente)} M de pasivo no corriente: ` +
+        'probablemente usa etiquetas propias. EV, EV/EBIT y valor por flujos no son fiables; mira el balance del 10-Q'
+    )
+  }
   if (ebitAproximado) alertas.push('EBIT aproximado como resultado antes de impuestos + intereses (no publica resultado operativo)')
   if (t.sbc && fcl > 0 && t.sbc / fcl > 0.25) alertas.push(`La remuneración en acciones se come el ${pct(t.sbc / fcl)} % del flujo libre`)
   if (datos.fechaBalance) {
@@ -411,6 +428,7 @@ export function analizar(datos, precio, opciones = {}) {
   // Barata sobre beneficios de pico no es barata: la señal no lo puede decir
   // sin que alguien normalice el ciclo a mano.
   if (ciclicaEnPico && (senal === 'infravalorada' || senal === 'atractiva')) senal = 'cíclica en pico'
+  if (deudaSospechosa) senal = 'revisar deuda'
 
   return {
     ticker: datos.ticker,

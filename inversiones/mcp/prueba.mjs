@@ -206,6 +206,18 @@ await prueba('Capex muy por encima de la amortización: avisa y valora también 
   assert.ok(a.flujoPropietario.valorBase > a.valorIntrinseco.base)
 })
 
+await prueba('Deuda a largo plazo sin etiquetar con mucho pasivo no corriente: avisa y no da señal de compra (T-Mobile)', () => {
+  const d = datosBase()
+  d.balance = { ...d.balance, deuda: 50, deudaCriterio: 'solo deuda corriente', activos: 2000, pasivoCorriente: 200, patrimonio: 600 }
+  const a = analizar(d, { valor: 5, moneda: 'USD' }, { hoy: HOY })
+  assert.ok(a.alertas.some((x) => x.startsWith('No encuentro deuda a largo plazo')), a.alertas.join(' | '))
+  assert.equal(a.senal, 'revisar deuda')
+  // Sin deuda de verdad y con poco pasivo no corriente (Deckers) no salta.
+  d.balance = { ...d.balance, deuda: 0, activos: 2000, pasivoCorriente: 500, patrimonio: 1300 }
+  const b = analizar(d, { valor: 5, moneda: 'USD' }, { hoy: HOY })
+  assert.ok(!b.alertas.some((x) => x.startsWith('No encuentro deuda a largo plazo')))
+})
+
 await prueba('Financiera: sin EV ni EV/EBIT, se valora por beneficio', () => {
   const ftk = JSON.parse(readFileSync(join(AQUI, '..', 'datos', 'fundamentales', 'FTK.DE.json'), 'utf8'))
   const a = analizar({ ...ftk, ticker: 'FTK.DE' }, { valor: 24.16, moneda: 'EUR' }, { hoy: HOY, supuestos: ftk.supuestos })
