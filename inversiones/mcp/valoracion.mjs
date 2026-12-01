@@ -219,7 +219,11 @@ export function valorBuffett(datos, precio, { conversion = 1, financiera = false
   // lo demás: Charter o Verizon pasaban por calidad con 3 a 7 veces su EBITDA
   // en deuda, y eso es justo lo que Buffett no compra.
   const claveDeuda = 'Poca deuda (se paga con 3 años de beneficio, o hay más caja que deuda)'
-  const esNegocioBuffett = evaluables.length >= 5 && puntos / evaluables.length >= 0.7 && criterios[claveDeuda] !== false
+  // En bancos y aseguradoras solo se pueden medir cuatro criterios (margen
+  // bruto, márgenes y deuda no significan lo mismo): exigir cinco los dejaba
+  // a todos fuera, y son justo el negocio que más ha comprado Buffett.
+  const minimoEvaluables = financiera ? 4 : 5
+  const esNegocioBuffett = evaluables.length >= minimoEvaluables && puntos / evaluables.length >= 0.7 && criterios[claveDeuda] !== false
 
   const base = { calidad: { puntos, evaluables: evaluables.length, criterios, roeMedioPct: pct(roeMedio) }, esNegocioBuffett, supuestos: s }
   if (recientes.length < 2) return { ...base, valor: null, veredicto: 'sin datos', motivo: 'Menos de dos años de beneficio del propietario' }

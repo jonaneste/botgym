@@ -313,6 +313,13 @@ await prueba('Valor Buffett: una cíclica en pico no sale como compra', () => {
   assert.equal(valorBuffett(negocioBuffett(), { valor: 1 }, { ciclicaEnPico: true }).veredicto, 'cíclica en pico')
 })
 
+await prueba('Valor Buffett: una financiera con 4 de 4 criterios sí es negocio Buffett', () => {
+  const d = negocioBuffett()
+  const r = valorBuffett(d, { valor: 1 }, { financiera: true })
+  assert.equal(r.calidad.evaluables, 4)
+  assert.equal(r.esNegocioBuffett, true)
+})
+
 await prueba('Valor Buffett con cuentas reales (Zoetis): sin números rotos', () => {
   const d = extraerDatosSEC(fixture('zts-companyfacts.json'), { ticker: 'ZTS' })
   const a = analizar(d, { valor: 81.35, moneda: 'USD' }, { hoy: HOY })
