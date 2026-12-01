@@ -8,6 +8,17 @@ description: Revisión periódica de la cartera con el MCP cartera-de-valor. Val
 Una revisión acaba con decisiones concretas y apuntadas, no con un informe.
 Hazla en este orden, y si la persona solo pide una parte, haz solo esa.
 
+## 0. Perfil
+
+`ver_cartera` devuelve `perfil` (horizonte, colchón, aportación mensual,
+reacción ante caídas). Manda sobre todo lo demás:
+
+- Sin colchón completo (3-6 meses de gastos en liquidez), el dinero nuevo va
+  primero al colchón. No se propone invertir en bolsa ese dinero.
+- Con horizonte corto, a bolsa solo el dinero que no tenga fecha.
+- Si falta el perfil, pregúntalo antes de proponer compras y guárdalo en
+  `cartera.json`.
+
 ## 1. Foto
 
 `ver_cartera`. Cuenta en dos líneas el valor, la plusvalía y lo que más

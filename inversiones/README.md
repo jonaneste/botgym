@@ -60,6 +60,10 @@ Cada posición:
 `reglas` fija el peso máximo por empresa (25 %), la nota mínima para
 proponer compra, la orden mínima y la comisión por orden.
 
+`perfil` dice cuándo podrías necesitar el dinero, si tienes colchón para
+imprevistos, cuánto aportas al mes y qué harías ante una caída fuerte. Las
+skills lo leen antes que nada: sin colchón, el dinero nuevo va primero a él.
+
 ### 2. Claude Code
 
 ```sh

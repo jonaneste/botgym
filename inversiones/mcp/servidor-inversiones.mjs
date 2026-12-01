@@ -171,6 +171,9 @@ async function carteraValorada() {
   const valorada = valorarCartera(cartera, cotizaciones, cambios)
   valorada.archivo = ruta
   valorada.fechasCambio = fechas
+  // El perfil manda sobre cualquier análisis: sin colchón o con el dinero
+  // comprometido a pocos años, la respuesta a «¿qué compro?» es otra.
+  valorada.perfil = cartera.perfil ?? null
   valorada.alertas.push(...errores)
   return { ruta, cartera, valorada }
 }
@@ -339,6 +342,13 @@ const EJECUTORES = {
     if (args.pesoMaximoPct !== undefined) reglas.pesoMaximo = args.pesoMaximoPct / 100
     const propuesta = proponerAportacion(valorada, resultados, args.importeEUR, { reglas })
     if (pendientes.length) propuesta.notas.push(`Sin analizar por tiempo: ${pendientes.join(', ')}. Repite la llamada.`)
+    const perfil = cartera.perfil || {}
+    if (/menos de 5/i.test(perfil.horizonte || '')) {
+      propuesta.notas.unshift('Horizonte de menos de 5 años: a bolsa solo el dinero que no tenga fecha; lo que se vaya a necesitar antes, en liquidez, depósitos o Letras.')
+    }
+    if (perfil.colchonCompleto === false) {
+      propuesta.notas.unshift('PRIMERO EL COLCHÓN: el perfil dice que no hay colchón para imprevistos completo. Este dinero debería ir antes a él; la propuesta es solo orientativa.')
+    }
     return propuesta
   },
 
