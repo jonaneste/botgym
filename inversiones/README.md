@@ -19,6 +19,7 @@ SEC · Yahoo · BCE ─┘                         │
 | `ver_cartera` | Valor en euros, plusvalía, peso de cada posición, concentración y alertas |
 | `analizar_empresa` | PER, EV/EBIT, flujo libre, ROIC, Piotroski, DCF inverso, valor en tres escenarios y trampas de valor |
 | `cribar` | Analiza decenas de empresas y las ordena de más a menos infravalorada |
+| `cribar_mercado` | Pasa el filtro de Buffett a todas las empresas de la SEC (miles) con los datos agregados por año, y valora solo las que lo pasan |
 | `proponer_aportacion` | Reparte dinero nuevo sin pasar del peso máximo, una empresa por sector; nunca vende |
 | `registrar_operacion` | Apunta compras, ventas y dividendos en `cartera.json` |
 | `exportar_panel` | Prepara los datos del panel y guarda la foto del día |
@@ -136,6 +137,13 @@ Resumen; la skill `inversion-en-valor` lo explica entero y
   de compra con un 25 % de margen.
 - **Señales**: infravalorada, atractiva, en precio, exigente, cíclica en
   pico, sin valoración.
+- **Criba de todo el mercado** (`cribar_mercado`): en vez de bajar las cuentas
+  de cada empresa, pide a la SEC cada dato para todas a la vez y por año
+  (`frames`, unas 230 peticiones cacheadas una semana). Con eso aplica el
+  filtro de Buffett a varios miles de empresas y solo pide precio a las que
+  lo pasan. Usa ejercicios cerrados, sin últimos doce meses, y los bancos caen
+  por el criterio de deuda: es una criba, y cada candidata se confirma con
+  `analizar_empresa`.
 
 ## Límites
 

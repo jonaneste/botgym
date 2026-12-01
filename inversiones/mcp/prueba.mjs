@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { datosDesdeFrames, descargarFrames, dudasDeDatos, pasaCalidad } from './criba-masiva.mjs'
 import { aEUR, anotarFoto, proponerAportacion, registrarOperacion, valorarCartera } from './cartera.mjs'
 import { analizar, beneficioPropietario, crecimientoImplicito, filaResumen, SUPUESTOS_BUFFETT, SUPUESTOS_POR_DEFECTO, valorBuffett, valorPresente } from './valoracion.mjs'
 import { ajustarSplits, extraerDatosSEC, ttm } from './xbrl.mjs'
@@ -216,6 +217,14 @@ await prueba('Deuda a largo plazo sin etiquetar con mucho pasivo no corriente: a
   d.balance = { ...d.balance, deuda: 0, activos: 2000, pasivoCorriente: 500, patrimonio: 1300 }
   const b = analizar(d, { valor: 5, moneda: 'USD' }, { hoy: HOY })
   assert.ok(!b.alertas.some((x) => x.startsWith('No encuentro deuda a largo plazo')))
+  // Balance sin clasificar (una inmobiliaria): todo el pasivo es sospechoso.
+  d.balance = { ...d.balance, deuda: 0, activos: 2000, pasivoCorriente: null, activoCorriente: null, patrimonio: 700 }
+  const c = analizar(d, { valor: 5, moneda: 'USD' }, { hoy: HOY })
+  assert.equal(c.senal, 'revisar deuda')
+  assert.equal(c.buffett.calidad.criterios['Poca deuda (se paga con 3 años de beneficio, o hay más caja que deuda)'], false)
+  // Una constructora con poca deuda (NVR): un tercio de pasivo no basta.
+  d.balance = { ...d.balance, patrimonio: 1300 }
+  assert.notEqual(analizar(d, { valor: 5, moneda: 'USD' }, { hoy: HOY }).senal, 'revisar deuda')
 })
 
 await prueba('Financiera: sin EV ni EV/EBIT, se valora por beneficio', () => {
@@ -416,6 +425,110 @@ await prueba('anotarFoto: una foto por día, la del mismo día se sustituye', ()
 
 // ─── Protocolo ───────────────────────────────────────────────────────────────
 
+await prueba('Criba de mercado: frames de la SEC a datos, con etiquetas alternativas, splits y balance más reciente', async () => {
+  // Dos empresas inventadas. La 1 es un negocio sólido con un split 2 por 1
+  // en 2023; la 2 usa etiquetas alternativas, solo tiene balance hasta junio
+  // y debe ocho veces su beneficio.
+  const anios = [2021, 2022, 2023, 2024, 2025]
+  const tabla = {}
+  const poner = (concepto, periodo, cik, valor, fin) => {
+    tabla[`${concepto}|${periodo}`] ??= {}
+    tabla[`${concepto}|${periodo}`][cik] = [valor, fin]
+  }
+  anios.forEach((a, i) => {
+    const fin = `${a}-12-31`
+    poner('RevenueFromContractWithCustomerExcludingAssessedTax', `CY${a}`, 1, (1000 + 100 * i) * 1e6, fin)
+    poner('GrossProfit', `CY${a}`, 1, (600 + 60 * i) * 1e6, fin)
+    poner('OperatingIncomeLoss', `CY${a}`, 1, (250 + 25 * i) * 1e6, fin)
+    poner('NetIncomeLoss', `CY${a}`, 1, (180 + 20 * i) * 1e6, fin)
+    poner('NetCashProvidedByUsedInOperatingActivities', `CY${a}`, 1, (220 + 20 * i) * 1e6, fin)
+    poner('PaymentsToAcquirePropertyPlantAndEquipment', `CY${a}`, 1, 30e6, fin)
+    poner('DepreciationDepletionAndAmortization', `CY${a}`, 1, 40e6, fin)
+    poner('ShareBasedCompensation', `CY${a}`, 1, 10e6, fin)
+    poner('WeightedAverageNumberOfDilutedSharesOutstanding', `CY${a}`, 1, a < 2023 ? 51e6 - i * 0.5e6 : 100e6 - (i - 2) * 1e6, fin)
+    poner('StockholdersEquity', `CY${a}Q4I`, 1, 800e6, fin)
+    poner('Revenues', `CY${a}`, 2, 2000e6, fin)
+    poner('NetIncomeLoss', `CY${a}`, 2, 100e6, fin)
+    poner('NetCashProvidedByUsedInOperatingActivities', `CY${a}`, 2, 150e6, fin)
+  })
+  for (const [concepto, valor] of [['Assets', 3000e6], ['AssetsCurrent', 900e6], ['LiabilitiesCurrent', 300e6], ['StockholdersEquity', 900e6], ['CashAndCashEquivalentsAtCarryingValue', 400e6], ['LongTermDebtNoncurrent', 200e6], ['LongTermDebtCurrent', 50e6]]) {
+    poner(concepto, 'CY2026Q3I', 1, valor, '2026-09-30')
+  }
+  // Un balance viejo de la empresa 1 que no debe usarse.
+  poner('Assets', 'CY2026Q2I', 1, 1e6, '2026-06-30')
+  poner('EntityCommonStockSharesOutstanding', 'CY2026Q3I', 1, 96e6, '2026-10-20')
+  for (const [concepto, valor] of [['Assets', 2500e6], ['LongTermDebt', 750e6], ['DebtCurrent', 50e6], ['CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents', 20e6]]) {
+    poner(concepto, 'CY2026Q2I', 2, valor, '2026-06-30')
+  }
+  const pedidas = []
+  const pedir = async (taxonomia, concepto, unidad, periodo) => {
+    pedidas.push(`${taxonomia}/${concepto}/${unidad}/${periodo}`)
+    return tabla[`${concepto}|${periodo}`] ?? {}
+  }
+
+  const cortada = await descargarFrames(2025, { pedir, hastaMs: Date.now() - 1 })
+  assert.deepEqual([cortada.completo, cortada.hechas], [false, 0])
+  const { frames, completo, total } = await descargarFrames(2025, { pedir })
+  assert.ok(completo)
+  assert.equal(pedidas.length, total)
+  assert.ok(pedidas.includes('dei/EntityCommonStockSharesOutstanding/shares/CY2026Q3I'))
+
+  const d1 = datosDesdeFrames(frames, 1, 2025, { ticker: 'UNO', nombre: 'Uno Inc' })
+  assert.equal(d1.ttmEsUltimoAnual, true)
+  assert.deepEqual(d1.anual.ingresos.map((x) => x / 1e6), [1000, 1100, 1200, 1300, 1400])
+  assert.equal(d1.ttm.ingresos, 1400e6)
+  assert.equal(d1.ttmDetalle.ingresos.fin, '2025-12-31')
+  assert.equal(d1.anual.accionesDiluidas[0], 102e6, 'el split de 2023 se deshace')
+  assert.equal(d1.acciones, 96e6)
+  assert.deepEqual([d1.fechaBalance, d1.balance.activos, d1.balance.deuda], ['2026-09-30', 3000e6, 250e6])
+  assert.deepEqual(d1.anual.patrimonio, Array(5).fill(800e6))
+
+  const b1 = valorBuffett(d1, { valor: 1 })
+  assert.ok(b1.esNegocioBuffett, JSON.stringify(b1.calidad.criterios))
+  // Media de los tres últimos ejercicios, sin contar 2025 dos veces.
+  const bp = (i) => 220 + 20 * i - 30 - 10
+  assert.equal(b1.beneficioPropietarioM, Math.round((bp(2) + bp(3) + bp(4)) / 3))
+  assert.equal(b1.veredicto, 'comprar')
+
+  const d2 = datosDesdeFrames(frames, 2, 2025, { ticker: 'DOS' })
+  assert.deepEqual(d2.anual.ingresos, Array(5).fill(2000e6), 'usa Revenues si no hay la etiqueta principal')
+  assert.equal(d2.fechaBalance, '2026-06-30')
+  assert.deepEqual([d2.balance.deuda, d2.balance.deudaCriterio], [800e6, 'LongTermDebt + corriente (conservador)'])
+  assert.equal(d2.acciones, null, 'sin portada ni media diluida no se inventan acciones')
+  const b2 = valorBuffett(d2, { valor: 1 })
+  assert.equal(b2.calidad.criterios['Poca deuda (se paga con 3 años de beneficio, o hay más caja que deuda)'], false)
+  assert.equal(b2.esNegocioBuffett, false)
+  sinNumerosRotos(analizar(d1, { valor: 50, moneda: 'USD' }, { hoy: HOY }))
+
+  // Un banco: como industrial su deuda lo tumba; como financiera pasa.
+  anios.forEach((a, i) => {
+    const fin = `${a}-12-31`
+    poner('Revenues', `CY${a}`, 3, 800e6, fin)
+    poner('NetIncomeLoss', `CY${a}`, 3, (150 + 10 * i) * 1e6, fin)
+    poner('NetCashProvidedByUsedInOperatingActivities', `CY${a}`, 3, 900e6, fin)
+    poner('WeightedAverageNumberOfDilutedSharesOutstanding', `CY${a}`, 3, 100e6, fin)
+    poner('StockholdersEquity', `CY${a}Q4I`, 3, 1000e6, fin)
+  })
+  poner('Assets', 'CY2026Q3I', 3, 20000e6, '2026-09-30')
+  poner('LongTermDebt', 'CY2026Q3I', 3, 3000e6, '2026-09-30')
+  const conBanco = (await descargarFrames(2025, { pedir })).frames
+  const d3 = datosDesdeFrames(conBanco, 3, 2025, { ticker: 'TRES' })
+  assert.equal(pasaCalidad(d3), false)
+  assert.equal(pasaCalidad(d3, true), true)
+  assert.equal(pasaCalidad(d1), true)
+
+  const a1 = analizar(d1, { valor: 50, moneda: 'USD' }, { hoy: HOY })
+  assert.deepEqual(dudasDeDatos({ analisis: a1, anioFinal: 2025, precio: { splits: [] }, ficha: { informeAnual: '10-K' } }), [])
+  const dudas = dudasDeDatos({
+    analisis: { multiplos: { per: 1.5 } },
+    anioFinal: 2025,
+    precio: { splits: [{ fecha: '2026-10-01', factor: 6.665 }] },
+    ficha: { informeAnual: '20-F' },
+  })
+  assert.equal(dudas.length, 3, dudas.join(' | '))
+  assert.match(dudas.join(' '), /20-F.*escisión.*PER de 1.5/)
+})
+
 await prueba('Protocolo: initialize, tools/list, error de herramienta y registrar_operacion por stdio', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'cartera-'))
   const ruta = join(dir, 'cartera.json')
@@ -451,7 +564,7 @@ await prueba('Protocolo: initialize, tools/list, error de herramienta y registra
   assert.equal(respuestas[1].result.serverInfo.name, 'cartera-de-valor')
   assert.deepEqual(
     respuestas[2].result.tools.map((t) => t.name),
-    ['ver_cartera', 'analizar_empresa', 'cribar', 'proponer_aportacion', 'registrar_operacion', 'exportar_panel']
+    ['ver_cartera', 'analizar_empresa', 'cribar', 'cribar_mercado', 'proponer_aportacion', 'registrar_operacion', 'exportar_panel']
   )
   assert.equal(respuestas[3].error.code, -32602)
   assert.ok(!respuestas[4].result.isError, respuestas[4].result.content[0].text)

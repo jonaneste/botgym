@@ -181,17 +181,52 @@ export async function cuentasSEC(ticker) {
   )
 }
 
-/** Sector (código SIC) y cierre fiscal. Pequeño: solo se guarda lo que se usa. */
+/**
+ * Un dato contable de todas las empresas de la SEC a la vez, para un periodo
+ * (CY2025 para el año natural, CY2026Q3I para el balance al final de un
+ * trimestre). Es lo que permite cribar miles de empresas con unas decenas de
+ * peticiones en vez de descargar las cuentas de cada una. Se guarda solo
+ * cik → [valor, fin], que es lo que se usa.
+ */
+export async function frameSEC(taxonomia, concepto, unidad, periodo) {
+  return conCache(`sec-frame-${taxonomia}-${concepto}-${unidad}-${periodo}`, VIGENCIA.empresa, async () => {
+    let d
+    try {
+      d = await pedirJSON(`https://data.sec.gov/api/xbrl/frames/${taxonomia}/${concepto}/${unidad}/${periodo}.json`)
+    } catch (error) {
+      // Un concepto que nadie usó en ese periodo no existe: no es un fallo.
+      if (/respondió 404/.test(error.message)) return {}
+      throw error
+    }
+    const mapa = {}
+    for (const x of d?.data || []) {
+      if (typeof x.val === 'number' && Number.isFinite(x.val)) mapa[x.cik] = [x.val, x.end]
+    }
+    return mapa
+  })
+}
+
+/**
+ * Sector (código SIC), cierre fiscal y tipo de informe anual. Pequeño: solo
+ * se guarda lo que se usa.
+ *
+ * El informe anual distingue a las extranjeras: quien presenta 20-F o 40-F
+ * suele cotizar como ADR (un título que vale varias acciones, o una fracción)
+ * y a veces etiqueta en dólares lo que son yuanes. Ninguna de las dos cosas
+ * se puede corregir sin leer el informe.
+ */
 export async function fichaSEC(ticker) {
   const cik = await cikDe(ticker)
-  return conCache(`sec-ficha-${cik10(cik)}`, VIGENCIA.empresa, async () => {
+  return conCache(`sec-ficha2-${cik10(cik)}`, VIGENCIA.empresa, async () => {
     const d = await pedirJSON(`https://data.sec.gov/submissions/CIK${cik10(cik)}.json`)
+    const formularios = d.filings?.recent?.form || []
     return {
       nombre: d.name,
       sic: d.sic ? Number(d.sic) : null,
       sector: d.sicDescription || null,
       cierreFiscal: d.fiscalYearEnd || null,
       tickers: d.tickers || [],
+      informeAnual: formularios.find((f) => ['10-K', '20-F', '40-F'].includes(f)) ?? null,
     }
   })
 }
@@ -207,8 +242,13 @@ export function esFinanciera(sic) {
 
 // ─── Cotizaciones ────────────────────────────────────────────────────────────
 
-export async function cotizacion(simbolo) {
-  const datos = await conCache(`cot-${simbolo}`, VIGENCIA.cotizacion, async () => {
+/**
+ * Precio, máximos y mínimos de un año y splits. `vigencia` alarga la caché:
+ * una criba de cientos de empresas que se completa en varias llamadas no
+ * puede volver a pedir todos los precios cada cuarto de hora.
+ */
+export async function cotizacion(simbolo, { vigencia = VIGENCIA.cotizacion } = {}) {
+  const datos = await conCache(`cot-${simbolo}`, vigencia, async () => {
     const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(simbolo)}?range=1y&interval=1wk&events=split`
     const d = await pedirJSON(url)
     const r = d?.chart?.result?.[0]

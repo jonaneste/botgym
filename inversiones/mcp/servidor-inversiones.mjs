@@ -20,6 +20,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { anotarFoto, proponerAportacion, registrarOperacion, simboloCotizacion, valorarCartera } from './cartera.mjs'
+import { cribarMercado, dudasDeDatos } from './criba-masiva.mjs'
 import { cambiosPara, cotizacion, cuentasSEC, esFinanciera, fichaSEC } from './fuentes.mjs'
 import { analizar, filaResumen, SUPUESTOS_POR_DEFECTO } from './valoracion.mjs'
 import { extraerDatosSEC } from './xbrl.mjs'
@@ -229,6 +230,30 @@ const HERRAMIENTAS = [
     },
   },
   {
+    name: 'cribar_mercado',
+    description:
+      'Criba TODAS las empresas que presentan cuentas a la SEC (varios miles) con el método de Buffett: filtro de ' +
+      'calidad sin mirar el precio y, solo a las que lo pasan, valor por beneficio del propietario y precio de ' +
+      'compra. La criba usa ejercicios cerrados; lo que sale para comprar o vigilar se confirma solo con el ' +
+      'análisis completo (doce meses, deuda, alertas) y ese es el veredicto que devuelve. La primera vez descarga ' +
+      'unos 230 datos de la SEC y varios cientos de fichas y precios: si devuelve completo=false, vuelve a llamarla.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        anioFinal: { type: 'number', description: 'Último ejercicio cerrado a usar. Por defecto, el año pasado.' },
+        ingresosMinimosM: { type: 'number', description: 'Ingresos mínimos en millones de USD. Por defecto 200.' },
+        capitalizacionMinimaM: { type: 'number', description: 'Capitalización mínima en millones de USD. Por defecto 300.' },
+        veredictos: {
+          type: 'array',
+          items: { type: 'string', enum: ['comprar', 'vigilar', 'cíclica en pico', 'caro'] },
+          description: 'Qué veredictos devolver. Por defecto comprar y vigilar.',
+        },
+        limite: { type: 'number', description: 'Cuántas devolver. Por defecto 40.' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'proponer_aportacion',
     description:
       'Propone cómo repartir una aportación nueva entre las empresas de la cartera y de la lista de vigilancia ' +
@@ -329,6 +354,73 @@ const EJECUTORES = {
       errores,
       pendientes,
       aviso: pendientes.length ? 'Se acabó el tiempo de esta llamada. Vuelve a llamar a cribar: lo ya descargado está en caché.' : undefined,
+    }
+  },
+
+  async cribar_mercado(args) {
+    const inicio = Date.now()
+    const r = await cribarMercado({
+      anioFinal: args.anioFinal,
+      ingresosMinimosM: args.ingresosMinimosM,
+      capitalizacionMinimaM: args.capitalizacionMinimaM,
+      presupuestoMs: 40000,
+    })
+    if (!r.filas) return r
+    const veredictos = new Set(args.veredictos ?? ['comprar', 'vigilar'])
+    const porVeredicto = {}
+    for (const f of r.filas) porVeredicto[f.buffettVeredicto] = (porVeredicto[f.buffettVeredicto] ?? 0) + 1
+
+    // La criba ve ejercicios cerrados. Lo que sale para comprar o vigilar se
+    // confirma con el análisis completo (doce meses, deuda y alertas), y el
+    // veredicto que se devuelve es el de ese análisis: es el que vale. También
+    // lo que sale algo caro: con el ejercicio cerrado en verano, la criba usa
+    // cuentas de hace más de un año (Intuit salía cara y estaba para comprar).
+    const aConfirmar = r.filas.filter(
+      (f) => f.buffettVeredicto === 'comprar' || f.buffettVeredicto === 'vigilar' || (f.buffettVeredicto === 'caro' && f.buffettPrecioSobreValorPct <= 130)
+    )
+    const restante = Math.max(5000, 50000 - (Date.now() - inicio))
+    const { resultados, pendientes } = r.pendientes.length
+      ? { resultados: {}, pendientes: aConfirmar.map((f) => f.ticker) }
+      : await analizarVarias(aConfirmar.map((f) => f.ticker), { presupuestoMs: restante })
+    const filas = []
+    const cambian = []
+    const revisar = r.filas.filter((f) => f.buffettVeredicto === 'revisar datos').map((f) => ({ ticker: f.ticker, nombre: f.nombre, dudas: f.dudas }))
+    for (const f of aConfirmar) {
+      const a = resultados[f.ticker]
+      if (!a) continue
+      if (a.error) {
+        filas.push({ ...f, confirmada: false, error: a.error })
+        continue
+      }
+      const fila = { ...filaResumen(a), sector: a.sector, capitalizacionM: a.tamano.capitalizacionM, confirmada: true, veredictoCriba: f.buffettVeredicto }
+      // Un PER absurdo con doce meses suele ser un beneficio extraordinario
+      // (la venta de un negocio) que infla el valor: no se propone sin mirarlo.
+      const dudas = dudasDeDatos({ analisis: a, anioFinal: r.ejercicio })
+      if (dudas.length) {
+        revisar.push({ ticker: f.ticker, nombre: fila.nombre, dudas })
+        continue
+      }
+      if (fila.buffettVeredicto !== f.buffettVeredicto && (f.buffettVeredicto !== 'caro' || veredictos.has(fila.buffettVeredicto))) {
+        cambian.push(`${f.ticker}: ${f.buffettVeredicto} → ${fila.buffettVeredicto}`)
+      }
+      filas.push(fila)
+    }
+    const orden = { comprar: 0, vigilar: 1 }
+    filas.sort((x, y) => (orden[x.buffettVeredicto] ?? 9) - (orden[y.buffettVeredicto] ?? 9) || (x.buffettPrecioSobreValorPct ?? 1e9) - (y.buffettPrecioSobreValorPct ?? 1e9))
+    const { filas: _, ...resto } = r
+    const faltan = [...r.pendientes, ...pendientes]
+    return {
+      ...resto,
+      completo: faltan.length === 0,
+      porVeredictoEnLaCriba: porVeredicto,
+      confirmadas: filas.filter((f) => f.confirmada).length,
+      cambianAlConfirmar: cambian,
+      filas: filas.filter((f) => veredictos.has(f.buffettVeredicto)).slice(0, args.limite ?? 40),
+      revisarDatos: revisar,
+      pendientes: faltan,
+      aviso: faltan.length
+        ? 'Se acabó el tiempo de esta llamada. Vuelve a llamar: lo descargado está en caché y sigue por donde se quedó.'
+        : 'Veredictos confirmados con el análisis completo de cada empresa. Las de revisarDatos no se proponen sin mirar su informe.',
     }
   },
 

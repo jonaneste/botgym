@@ -10,10 +10,21 @@ está muy barato lo está por una razón; la parte que vale es descartar bien.
 
 ## 1. Criba
 
-`cribar`. Sin `tickers` usa la cartera, la vigilancia y `universo.json`
-(unas setenta empresas grandes de EE. UU. de todos los sectores). Si la
-persona quiere otro terreno, pásale la lista. Si la respuesta trae
-`pendientes`, vuelve a llamar: lo descargado queda en caché.
+Dos herramientas, según lo ancho que se quiera mirar:
+
+- `cribar`: una lista concreta. Sin `tickers` usa la cartera, la vigilancia
+  y `universo.json` (unas setenta empresas grandes de EE. UU. de todos los
+  sectores). Análisis completo con los últimos doce meses.
+- `cribar_mercado`: **todas** las empresas que presentan a la SEC, unas tres
+  mil con ingresos de más de 200 M$. Aplica primero el filtro de calidad de
+  Buffett sin mirar el precio y solo valora las que lo pasan. Úsala cuando
+  pidan «todas las empresas», «más empresas» o que no se escape ninguna.
+  Trabaja con ejercicios cerrados, no con doce meses, y no ve bancos ni
+  aseguradoras: **cada candidata se confirma con `analizar_empresa`** antes
+  de proponerla (deuda real, alertas, si las ventas ya están cayendo).
+
+Si la respuesta trae `pendientes` o `completo: false`, vuelve a llamar: lo
+descargado queda en caché.
 
 Quédate con las que tengan puntuación ≥ 70 y señal «infravalorada» o
 «atractiva». Aparta:
@@ -55,6 +66,8 @@ sin que la persona diga que sí.
 
 ## Límites que hay que decir
 
+- `cribar_mercado` ve el último ejercicio cerrado: una empresa que se ha
+  hundido este año puede salir con beneficios que ya no tiene.
 - Solo empresas de EE. UU. de forma automática. Las europeas necesitan su
   archivo en `datos/fundamentales/`.
 - Bancos y aseguradoras se valoran distinto; compáralas entre sí.

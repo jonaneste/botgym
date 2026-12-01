@@ -182,7 +182,9 @@ export function valorBuffett(datos, precio, { conversion = 1, financiera = false
   const bpAnual = ultimos(5).map((k) =>
     beneficioPropietario({ fco: a('fco', k), capex: a('capex', k), amortizacion: a('amortizacion', k), sbc: a('sbc', k), beneficioNeto: a('beneficioNeto', k) }, financiera)
   )
-  const bpTTM = beneficioPropietario(t, financiera)
+  // En la criba de todo el mercado no hay doce meses: el «TTM» es el último
+  // ejercicio y contarlo dos veces le daría el doble de peso.
+  const bpTTM = datos.ttmEsUltimoAnual ? null : beneficioPropietario(t, financiera)
   const recientes = [...bpAnual.slice(-3), bpTTM].filter((x) => x !== null)
 
   // ─── Filtro de calidad: lo que Buffett mira antes que el precio ───
@@ -498,12 +500,18 @@ export function analizar(datos, precio, opciones = {}) {
   // 6.300 M$ de deuda corriente de los 83.700 M$ reales, y salía con solidez
   // perfecta y un EV/EBIT de 9 en vez de 13. Si no hay ninguna deuda a largo
   // plazo etiquetada pero sí mucho pasivo no corriente, no se puede fiar.
+  // Sin balance clasificado (inmobiliarias, alquiladoras como GATX) todo el
+  // pasivo cuenta como posible deuda: BXP salía sin deuda con 16.000 M$. Como
+  // ahí entran también proveedores y anticipos, el listón sube a la mitad del
+  // activo; con el 30 % caían constructoras casi sin deuda como NVR.
+  const sinClasificar = b.pasivoCorriente === null || b.pasivoCorriente === undefined
   const pasivoNoCorriente =
-    b.activos && b.pasivoCorriente !== null && b.pasivoCorriente !== undefined && b.patrimonio !== null && b.patrimonio !== undefined
-      ? b.activos - b.pasivoCorriente - b.patrimonio
-      : null
+    b.activos && b.patrimonio !== null && b.patrimonio !== undefined ? b.activos - (b.pasivoCorriente ?? 0) - b.patrimonio : null
   const deudaSospechosa =
-    !financiera && b.deudaCriterio === 'solo deuda corriente' && pasivoNoCorriente !== null && pasivoNoCorriente > 0.3 * b.activos
+    !financiera &&
+    b.deudaCriterio === 'solo deuda corriente' &&
+    pasivoNoCorriente !== null &&
+    pasivoNoCorriente > (sinClasificar ? 0.5 : 0.3) * b.activos
   if (deudaSospechosa) {
     alertas.push(
       `No encuentro deuda a largo plazo etiquetada y hay ${millones(pasivoNoCorriente)} M de pasivo no corriente: ` +

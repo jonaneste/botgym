@@ -61,7 +61,10 @@ comprar empresas», usa `buffett.veredicto` (comprar, vigilar, caro, no es
 negocio Buffett, cíclica en pico) y explica el filtro de calidad antes que el
 precio: Buffett descarta primero el negocio y luego mira la cotización. Para
 el mercado en conjunto, cuenta cuántas pasan el filtro y la mediana de
-`precioSobreValorPct` en una criba amplia.
+`precioSobreValorPct` en una criba amplia. Si piden «todas las empresas»,
+`cribar_mercado` mira las miles de la SEC y devuelve ya confirmadas las que
+salen para comprar o vigilar; las de `revisarDatos` (ADR, escisiones, PER
+absurdo) no se proponen sin leer su informe.
 
 Para discutir una hipótesis, vuelve a llamar a `analizar_empresa` con otros
 `crecimientoBasePct`, `tasaDescuentoPct` o `crecimientoTerminalPct` y enseña

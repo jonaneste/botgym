@@ -50,7 +50,16 @@ Cada una tiene su prueba en `mcp/prueba.mjs`.
   aparecían 6.300 M$ de los 83.700 M$ reales y salía con solidez perfecta.
   Si no hay deuda a largo plazo etiquetada pero el pasivo no corriente pasa
   del 30 % del activo, la señal pasa a «revisar deuda» y no se propone
-  comprar.
+  comprar. Sin balance clasificado (inmobiliarias como BXP, alquiladoras
+  como GATX) no hay pasivo corriente que separar: cuenta todo el pasivo, con
+  el listón en la mitad del activo para no tumbar a constructoras sin deuda.
+- **Criba de todo el mercado.** Los `frames` de la SEC no dicen el sector:
+  un banco juzgado como industrial sale baratísimo (sus depósitos cuentan
+  como flujo operativo) y una industrial juzgada como banco se libra del
+  criterio de deuda. Entra si pasa de cualquiera de las dos maneras y la
+  ficha de la SEC decide. Las que presentan 20-F (ADR) y las que tienen un
+  split o una escisión posterior a las cuentas van a «revisar datos»: Corteva
+  salía a un 25 % de su valor por una escisión que Yahoo marca como split.
 - **Sin resultado operativo.** Zoetis no publica `OperatingIncomeLoss`; el
   EBIT se aproxima con antes de impuestos más intereses y sale una alerta.
 - **Cíclicas.** Un margen que sube desde pérdidas (Uber) no es un ciclo; lo
