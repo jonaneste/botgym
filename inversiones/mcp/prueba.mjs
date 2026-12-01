@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { aEUR, anotarFoto, proponerAportacion, registrarOperacion, valorarCartera } from './cartera.mjs'
-import { analizar, crecimientoImplicito, filaResumen, SUPUESTOS_POR_DEFECTO, valorPresente } from './valoracion.mjs'
+import { analizar, beneficioPropietario, crecimientoImplicito, filaResumen, SUPUESTOS_BUFFETT, SUPUESTOS_POR_DEFECTO, valorBuffett, valorPresente } from './valoracion.mjs'
 import { ajustarSplits, extraerDatosSEC, ttm } from './xbrl.mjs'
 
 const AQUI = dirname(fileURLToPath(import.meta.url))
@@ -231,6 +231,94 @@ await prueba('Financiera: sin EV ni EV/EBIT, se valora por beneficio', () => {
 await prueba('Precio en otra moneda sin conversión: lo avisa en vez de dar múltiplos falsos', () => {
   const a = analizar(datosBase(), { valor: 20, moneda: 'EUR' }, { hoy: HOY })
   assert.ok(a.alertas.some((x) => x.includes('sin conversión')))
+})
+
+// ─── Valor al estilo de Buffett ──────────────────────────────────────────────
+
+await prueba('Beneficio del propietario: solo el capex de mantenimiento resta', () => {
+  assert.equal(beneficioPropietario({ fco: 220, capex: 150, amortizacion: 30, sbc: 10 }), 180)
+  assert.equal(beneficioPropietario({ fco: 220, capex: 20, amortizacion: 30, sbc: 10 }), 190)
+  assert.equal(beneficioPropietario({ beneficioNeto: 50 }, true), 50)
+})
+
+function negocioBuffett(extra = {}) {
+  const fines = ['2020-12-31', '2021-12-31', '2022-12-31', '2023-12-31', '2024-12-31', '2025-12-31']
+  return {
+    ...datosBase(),
+    ttm: { ingresos: 1000, beneficioBruto: 600, ebit: 250, beneficioNeto: 200, fco: 260, capex: 40, amortizacion: 30, sbc: 10 },
+    balance: { activos: 2000, patrimonio: 900, caja: 300, deuda: 100, activoCorriente: 600, pasivoCorriente: 300 },
+    acciones: 100,
+    anual: {
+      fines,
+      ingresos: [600, 680, 750, 830, 920, 1000],
+      ebit: [150, 170, 185, 205, 230, 250],
+      beneficioNeto: [120, 135, 150, 165, 185, 200],
+      patrimonio: [700, 740, 780, 820, 860, 900],
+      fco: [160, 180, 200, 215, 240, 260],
+      capex: [30, 32, 34, 36, 38, 40],
+      amortizacion: [25, 26, 27, 28, 29, 30],
+      sbc: [8, 8, 9, 9, 10, 10],
+      accionesDiluidas: [110, 108, 106, 104, 102, 100],
+    },
+    ...extra,
+  }
+}
+
+await prueba('Valor Buffett: negocio de calidad, cálculo y veredicto según el precio', () => {
+  const d = negocioBuffett()
+  const barato = valorBuffett(d, { valor: 20 })
+  assert.equal(barato.esNegocioBuffett, true)
+  // Media de 2023, 2024, 2025 y TTM: (215−28−9, 240−29−10, 260−30−10, 260−30−10) = (178, 201, 220, 220)
+  const bp = (178 + 201 + 220 + 220) / 4
+  const g = Math.min(SUPUESTOS_BUFFETT.topeCrecimiento, Math.min((1000 / 750) ** (1 / 3) - 1, (1000 / 600) ** (1 / 5) - 1))
+  const esperado = (valorPresente(bp, g, SUPUESTOS_BUFFETT) + (300 - 100)) / 100
+  assert.ok(Math.abs(barato.valor - esperado) < 0.01, `${barato.valor} frente a ${esperado}`)
+  assert.equal(barato.veredicto, 'comprar')
+  assert.equal(valorBuffett(d, { valor: barato.valor * 0.9 }).veredicto, 'vigilar')
+  assert.equal(valorBuffett(d, { valor: barato.valor * 1.2 }).veredicto, 'caro')
+  assert.ok(Math.abs(barato.precioCompra - barato.valor * 0.75) < 0.01)
+})
+
+await prueba('Valor Buffett: con pérdidas y dilución no es negocio Buffett y no se le paga crecimiento', () => {
+  const d = negocioBuffett()
+  d.anual = { ...d.anual, beneficioNeto: [-50, -20, 10, 15, 20, 30], accionesDiluidas: [80, 85, 90, 95, 100, 105], ebit: [-40, 10, 60, 30, 90, 40] }
+  const r = valorBuffett(d, { valor: 1 })
+  assert.equal(r.esNegocioBuffett, false)
+  assert.equal(r.veredicto, 'no es negocio Buffett')
+  assert.equal(r.crecimientoPct, 0)
+})
+
+await prueba('Valor Buffett: con la deuda sin etiquetar no cuenta como «poca deuda»', () => {
+  const r = valorBuffett(negocioBuffett(), { valor: 20 }, { deudaSospechosa: true })
+  assert.equal(r.calidad.criterios['Poca deuda (se paga con 3 años de beneficio, o hay más caja que deuda)'], false)
+})
+
+await prueba('Valor Buffett: mucha deuda descalifica aunque el resto sea bueno (Charter, Verizon)', () => {
+  const d = negocioBuffett()
+  d.balance = { ...d.balance, caja: 50, deuda: 2000 }
+  const r = valorBuffett(d, { valor: 1 })
+  assert.equal(r.esNegocioBuffett, false)
+  assert.equal(r.veredicto, 'no es negocio Buffett')
+})
+
+await prueba('Valor Buffett: si ahora vende menos que el último año, no se le paga crecimiento (lululemon)', () => {
+  const d = negocioBuffett()
+  d.ttm = { ...d.ttm, ingresos: 900 }
+  const r = valorBuffett(d, { valor: 1 })
+  assert.equal(r.ingresosEncogiendo, true)
+  assert.equal(r.crecimientoPct, 0)
+})
+
+await prueba('Valor Buffett: una cíclica en pico no sale como compra', () => {
+  assert.equal(valorBuffett(negocioBuffett(), { valor: 1 }, { ciclicaEnPico: true }).veredicto, 'cíclica en pico')
+})
+
+await prueba('Valor Buffett con cuentas reales (Zoetis): sin números rotos', () => {
+  const d = extraerDatosSEC(fixture('zts-companyfacts.json'), { ticker: 'ZTS' })
+  const a = analizar(d, { valor: 81.35, moneda: 'USD' }, { hoy: HOY })
+  sinNumerosRotos(a.buffett)
+  assert.ok(a.buffett.valor > 0)
+  assert.ok(['comprar', 'vigilar', 'caro', 'no es negocio Buffett'].includes(a.buffett.veredicto))
 })
 
 // ─── Cartera ─────────────────────────────────────────────────────────────────

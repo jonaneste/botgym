@@ -335,7 +335,7 @@ export function extraerDatosSEC(cf, { ticker } = {}) {
   const base = ingresosAnual.length ? ingresosAnual : serieAnual(cf, CONCEPTOS_FLUJO.beneficioNeto)
   const fines = base.slice(-11).map((x) => x.fin)
   const anual = { fines }
-  for (const clave of ['ingresos', 'beneficioNeto', 'fco', 'capex', 'ebit', 'beneficioBruto', 'costeVentas', 'sbc']) {
+  for (const clave of ['ingresos', 'beneficioNeto', 'fco', 'capex', 'ebit', 'beneficioBruto', 'costeVentas', 'sbc', 'amortizacion']) {
     anual[clave] = alinear(serieAnual(cf, CONCEPTOS_FLUJO[clave]), fines)
   }
   anual.accionesDiluidas = ajustarSplits(alinear(serieAnual(cf, ['WeightedAverageNumberOfDilutedSharesOutstanding']), fines))

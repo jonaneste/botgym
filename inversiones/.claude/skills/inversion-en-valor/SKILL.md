@@ -54,6 +54,14 @@ oficiales; las conclusiones son tuyas y tienen que poder discutirse.
 | `expectativas.crecimientoImplicitoPct` | Crecimiento anual del flujo durante 10 años que justifica el precio | Compáralo con el histórico y con lo que dice la empresa |
 | `valorIntrinseco` | DCF a 10 años con descuento 9 % y crecimiento terminal 2,5 % | Muy sensible al crecimiento: cambia `crecimientoBasePct` y enseña el rango |
 | `flujoPropietario` | Valoración dando por buena la inversión por encima de la amortización | Es la tesis optimista sobre ese capex |
+| `buffett` | Valor al estilo de Buffett: beneficio del propietario normalizado, descuento del 10 %, filtro de calidad de 7 puntos (deuda obligatoria) y precio de compra con un 25 % de margen | Mecánico: no ve si el negocio pierde su ventaja competitiva. Compara siempre con el valor sin crecer |
+
+Cuando pregunten «cuánto vale según Buffett» o «si es buen momento para
+comprar empresas», usa `buffett.veredicto` (comprar, vigilar, caro, no es
+negocio Buffett, cíclica en pico) y explica el filtro de calidad antes que el
+precio: Buffett descarta primero el negocio y luego mira la cotización. Para
+el mercado en conjunto, cuenta cuántas pasan el filtro y la mediana de
+`precioSobreValorPct` en una criba amplia.
 
 Para discutir una hipótesis, vuelve a llamar a `analizar_empresa` con otros
 `crecimientoBasePct`, `tasaDescuentoPct` o `crecimientoTerminalPct` y enseña

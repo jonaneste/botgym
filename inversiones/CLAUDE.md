@@ -69,6 +69,10 @@ Claude razona con lo que dice la skill, no con el código.
 - DCF a 10 años, descuento 9 %, terminal 2,5 %, crecimiento base = el menor
   de los crecimientos de ingresos a 3 y 5 años, recortado a [−5 %, 12 %].
 - Escenario pesimista = deja de crecer.
+- Valor según Buffett: descuento del 10 %, sin restar deuda (el beneficio del
+  propietario ya va después de intereses) y sumando solo la caja neta. Por eso
+  la deuda es criterio obligatoria en su filtro de calidad: si no, una empresa
+  muy endeudada saldría barata.
 - La propuesta de aportación nunca vende.
 
 ## Cómo verificar

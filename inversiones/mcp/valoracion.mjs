@@ -128,6 +128,132 @@ export function piotroski(anual) {
   }
 }
 
+// Valoración al estilo de Buffett: más exigente que la general en descuento
+// y en calidad, y con el beneficio normalizado en vez del último año.
+export const SUPUESTOS_BUFFETT = {
+  tasaDescuento: 0.1,
+  crecimientoTerminal: 0.025,
+  anios: 10,
+  topeCrecimiento: 0.08,
+  margenSeguridad: 0.25,
+}
+
+function promedio(lista) {
+  return lista.length ? lista.reduce((s, x) => s + x, 0) / lista.length : null
+}
+
+/**
+ * Beneficio del propietario de un ejercicio: flujo operativo menos el capex
+ * de mantenimiento (el menor entre capex y amortización: lo que pasa de ahí
+ * es inversión para crecer) menos la remuneración en acciones. Es la
+ * definición de Buffett en la carta de 1986, con la dilución tratada como
+ * coste. En financieras, el beneficio neto.
+ */
+export function beneficioPropietario({ fco, capex, amortizacion, sbc, beneficioNeto }, financiera = false) {
+  if (financiera) return beneficioNeto ?? null
+  if (fco === null || fco === undefined) return null
+  const mantenimiento = capex === null || capex === undefined ? 0 : amortizacion === null || amortizacion === undefined ? capex : Math.min(capex, amortizacion)
+  return fco - mantenimiento - (sbc ?? 0)
+}
+
+/**
+ * Valor por acción como lo calcularía un inversor de Buffett, y si el
+ * negocio es de los que él compraría.
+ *
+ * - Beneficio del propietario normalizado: media de los tres últimos
+ *   ejercicios y los últimos doce meses, para que un año excepcional (bueno o
+ *   malo) no decida el valor.
+ * - Crecimiento: el menor de los históricos de ingresos a 3 y 5 años, entre
+ *   0 y 10 %. Si el negocio no pasa el filtro de calidad, cero: no se paga
+ *   crecimiento a lo que no lo ha demostrado.
+ * - Descuento del 10 %, sin restar deuda (el flujo ya va después de
+ *   intereses) y sumando solo la caja neta.
+ * - Precio de compra: un 25 % por debajo del valor.
+ */
+export function valorBuffett(datos, precio, { conversion = 1, financiera = false, deudaSospechosa = false, ciclicaEnPico = false } = {}) {
+  const s = SUPUESTOS_BUFFETT
+  const anual = datos.anual || { fines: [] }
+  const t = datos.ttm || {}
+  const b = datos.balance || {}
+  const n = anual.fines.length
+  const a = (clave, k) => anual[clave]?.[k] ?? null
+  const ultimos = (cuantos) => [...Array(Math.min(cuantos, n)).keys()].map((i) => n - Math.min(cuantos, n) + i)
+
+  const bpAnual = ultimos(5).map((k) =>
+    beneficioPropietario({ fco: a('fco', k), capex: a('capex', k), amortizacion: a('amortizacion', k), sbc: a('sbc', k), beneficioNeto: a('beneficioNeto', k) }, financiera)
+  )
+  const bpTTM = beneficioPropietario(t, financiera)
+  const recientes = [...bpAnual.slice(-3), bpTTM].filter((x) => x !== null)
+
+  // ─── Filtro de calidad: lo que Buffett mira antes que el precio ───
+  const roes = ultimos(5)
+    .map((k) => (a('patrimonio', k) > 0 && a('beneficioNeto', k) !== null ? a('beneficioNeto', k) / a('patrimonio', k) : null))
+    .filter((x) => x !== null)
+  const roeMedio = promedio(roes)
+  const beneficios = ultimos(10).map((k) => a('beneficioNeto', k)).filter((x) => x !== null)
+  const margenesOp = ultimos(5)
+    .map((k) => (a('ebit', k) !== null && a('ingresos', k) > 0 ? a('ebit', k) / a('ingresos', k) : null))
+    .filter((x) => x !== null)
+  const brutoTTM = t.beneficioBruto ?? (t.ingresos !== undefined && t.costeVentas !== undefined ? t.ingresos - t.costeVentas : null)
+  const margenBruto = brutoTTM !== null && t.ingresos > 0 ? brutoTTM / t.ingresos : null
+  const acciones5 = ultimos(6).map((k) => a('accionesDiluidas', k)).filter((x) => x !== null)
+  const crecAcciones = acciones5.length >= 4 ? cagr(acciones5[0], acciones5[acciones5.length - 1], acciones5.length - 1) : null
+  const deuda = b.deuda ?? null
+  const caja = (b.caja ?? 0) + (b.inversionesCP ?? 0)
+
+  const criterios = {
+    'Rentabilidad alta (ROE medio ≥ 15 % en 5 años)': roes.length >= 3 ? roeMedio >= 0.15 : null,
+    'Sin pérdidas en ningún año (hasta 10)': beneficios.length >= 5 ? beneficios.every((x) => x > 0) : null,
+    'Poder de precios (margen bruto ≥ 40 %)': financiera || margenBruto === null ? null : margenBruto >= 0.4,
+    'Márgenes estables (el peor año ≥ 60 % de la media)':
+      financiera || margenesOp.length < 4 ? null : Math.min(...margenesOp) > 0 && Math.min(...margenesOp) >= 0.6 * promedio(margenesOp),
+    'Poca deuda (se paga con 3 años de beneficio, o hay más caja que deuda)':
+      financiera ? null : deudaSospechosa ? false : deuda === null ? null : deuda <= caja || (t.beneficioNeto > 0 && deuda <= 3 * t.beneficioNeto),
+    'No emite acciones (≤ 0,5 % al año en 5 años)': crecAcciones === null ? null : crecAcciones <= 0.005,
+    'Genera caja todos los años': bpAnual.filter((x) => x !== null).length >= 4 ? bpAnual.filter((x) => x !== null).every((x) => x > 0) : null,
+  }
+  const evaluables = Object.values(criterios).filter((x) => x !== null)
+  const puntos = evaluables.filter(Boolean).length
+  // Negocio «tipo Buffett»: pasa al menos el 70 % de lo que se puede evaluar,
+  // con un mínimo de cinco criterios evaluables. La deuda no se compensa con
+  // lo demás: Charter o Verizon pasaban por calidad con 3 a 7 veces su EBITDA
+  // en deuda, y eso es justo lo que Buffett no compra.
+  const claveDeuda = 'Poca deuda (se paga con 3 años de beneficio, o hay más caja que deuda)'
+  const esNegocioBuffett = evaluables.length >= 5 && puntos / evaluables.length >= 0.7 && criterios[claveDeuda] !== false
+
+  const base = { calidad: { puntos, evaluables: evaluables.length, criterios, roeMedioPct: pct(roeMedio) }, esNegocioBuffett, supuestos: s }
+  if (recientes.length < 2) return { ...base, valor: null, veredicto: 'sin datos', motivo: 'Menos de dos años de beneficio del propietario' }
+  const bpNormal = promedio(recientes)
+  if (!(bpNormal > 0)) return { ...base, beneficioPropietarioM: millones(bpNormal), valor: null, veredicto: 'no genera caja', motivo: 'El beneficio del propietario normalizado no es positivo' }
+
+  const historicos = [cagrSerie(anual.ingresos || [], 3), cagrSerie(anual.ingresos || [], 5)].filter((x) => x !== null)
+  // Si los últimos doce meses venden menos que el último ejercicio, el
+  // crecimiento histórico ya no vale (lululemon): no se paga crecimiento.
+  const ultimoAnual = n ? a('ingresos', n - 1) : null
+  const encogiendo = t.ingresos > 0 && ultimoAnual > 0 && t.ingresos < 0.98 * ultimoAnual
+  const crecimiento =
+    esNegocioBuffett && !encogiendo && historicos.length ? Math.max(0, Math.min(s.topeCrecimiento, Math.min(...historicos))) : 0
+  const cajaNeta = financiera ? 0 : Math.max(0, caja - (deuda ?? 0))
+  const acciones = datos.acciones
+  if (!acciones || !precio?.valor) return { ...base, valor: null, veredicto: 'sin datos', motivo: 'Sin número de acciones o sin precio' }
+
+  const valor = (valorPresente(bpNormal, crecimiento, s) + cajaNeta) / acciones / conversion
+  const precioCompra = valor * (1 - s.margenSeguridad)
+  let veredicto = !esNegocioBuffett ? 'no es negocio Buffett' : precio.valor <= precioCompra ? 'comprar' : precio.valor <= valor ? 'vigilar' : 'caro'
+  // Un beneficio normalizado con tres años de bonanza sigue siendo de pico.
+  if (ciclicaEnPico && (veredicto === 'comprar' || veredicto === 'vigilar')) veredicto = 'cíclica en pico'
+  return {
+    ...base,
+    beneficioPropietarioM: millones(bpNormal),
+    crecimientoPct: pct(crecimiento),
+    ingresosEncogiendo: encogiendo,
+    valor: redondear(valor, 2),
+    precioCompra: redondear(precioCompra, 2),
+    precioSobreValorPct: redondear((precio.valor / valor) * 100, 0),
+    veredicto,
+  }
+}
+
 /** Interpolación lineal recortada a [0, 100] entre un valor malo y uno bueno. */
 function nota(valor, malo, bueno) {
   if (valor === null || valor === undefined || !Number.isFinite(valor)) return null
@@ -464,6 +590,7 @@ export function analizar(datos, precio, opciones = {}) {
     expectativas,
     valorIntrinseco,
     flujoPropietario: propietario,
+    buffett: valorBuffett(datos, precio, { conversion, financiera, deudaSospechosa, ciclicaEnPico }),
     puntuacion: {
       total: redondear(total, 0),
       valor: redondear(valor, 0),
@@ -504,5 +631,11 @@ export function filaResumen(a) {
     deudaNetaEbitda: a.solidez.deudaNetaEbitda,
     alertas: a.alertas.join(' · '),
     fechaBalance: a.fechaBalance,
+    buffettVeredicto: a.buffett?.veredicto ?? null,
+    buffettValor: a.buffett?.valor ?? null,
+    buffettPrecioCompra: a.buffett?.precioCompra ?? null,
+    buffettPrecioSobreValorPct: a.buffett?.precioSobreValorPct ?? null,
+    buffettCalidad: a.buffett ? `${a.buffett.calidad.puntos}/${a.buffett.calidad.evaluables}` : null,
+    buffettCrecimientoPct: a.buffett?.crecimientoPct ?? null,
   }
 }

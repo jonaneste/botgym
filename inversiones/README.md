@@ -129,6 +129,11 @@ Resumen; la skill `inversion-en-valor` lo explica entero y
 - **Valor intrínseco**: deja de crecer / histórico / histórico + 4 puntos,
   descontado al 10 / 9 / 8 % con crecimiento terminal del 2,5 %.
 - **Puntuación 0-100** absoluta: 50 % valor, 35 % calidad, 15 % solidez.
+- **Valor según Buffett** (`buffett` en cada análisis): beneficio del propietario
+  normalizado (media de tres años y los últimos doce meses), descuento del 10 %,
+  crecimiento con tope del 8 % y cero si no pasa el filtro de calidad o vende
+  menos que el año anterior; filtro de 7 puntos con la deuda obligatoria; precio
+  de compra con un 25 % de margen.
 - **Señales**: infravalorada, atractiva, en precio, exigente, cíclica en
   pico, sin valoración.
 
