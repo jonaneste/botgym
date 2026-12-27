@@ -7,7 +7,7 @@ from montaje import Figura
 SALIDA = os.environ.get("SALIDA_FIGURAS",
                         os.path.join(os.path.dirname(os.path.abspath(__file__)), "salida"))
 FPS = 20
-FOTOGRAMAS = 60
+FOTOGRAMAS = 48
 
 
 def recorrido(i):
@@ -25,11 +25,18 @@ def recorrido(i):
 
 
 def video(E, f, clave, ancho, alto, muestras):
+    import math
+    from mathutils import Vector
     pos, mira, lente = E.camara
-    render.camara(pos, mira, lente)
+    camara = render.camara(pos, mira, lente)
     os.makedirs(f"{SALIDA}/{clave}", exist_ok=True)
     render.ajustes(ancho, alto, muestras)
+    origen, centro = Vector(pos), Vector(mira)
     for i in range(FOTOGRAMAS):
+        # Acercamiento lento que vuelve a su sitio al cerrar el bucle: sin él
+        # el vídeo parece una foto que se mueve por dentro.
+        acerca = 1 - 0.035 * (1 - math.cos(2 * math.pi * i / FOTOGRAMAS)) / 2
+        camara.location = centro + (origen - centro) * acerca
         E.pose(f, recorrido(i))
         f.ajustar_polos()
         render.pintar(f"{SALIDA}/{clave}/f{i:03d}.png")
@@ -40,7 +47,7 @@ def video(E, f, clave, ancho, alto, muestras):
         f"{SALIDA}/{clave}.mp4"], check=True, capture_output=True)
 
 
-def icono(E, f, clave, suelo, lado=512, muestras=40):
+def icono(E, f, clave, suelo, lado=512, muestras=48):
     """Fotograma suelto, sin suelo y con fondo transparente, para las listas.
 
     La cámara se acerca a la figura: el encuadre del vídeo dejaría al muñeco
@@ -58,7 +65,7 @@ def icono(E, f, clave, suelo, lado=512, muestras=40):
     bpy.context.scene.render.film_transparent = False
 
 
-def main(clave, ancho=640, alto=720, muestras=28):
+def main(clave, ancho=660, alto=740, muestras=32):
     E = ejercicios.TODOS[clave]()
     f = Figura()
     E.montar(f)

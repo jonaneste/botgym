@@ -1,6 +1,5 @@
 """Arma la figura con su rig de IK y la deja lista para posar."""
-import os, sys
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sys; sys.path.insert(0, "/home/user/trabajo2")
 import bpy, bmesh, math
 from mathutils import Vector, Euler
 import malla, figura, render
@@ -27,6 +26,10 @@ class Figura:
         figura.quitar_sueltos(self.cuerpo)
         figura.suavizar(self.cuerpo)
         self._pintar_pantalon()
+        self.pelo = self._pelo()
+        self.ojos = self._ojos()
+        self._pintar_cejas()
+        self.zapatillas = self._zapatillas()
         self.objetivos = {}
         self.cadenas = []
         self._montar_ik()
@@ -46,11 +49,147 @@ class Figura:
         abajo = cadera - 0.62 * (cadera - rodilla)
         self.cuerpo.data.materials.append(render.material_piel())
         self.cuerpo.data.materials.append(render.material_tela())
+        self.cuerpo.data.materials.append(render.material_banda())
         malla_cuerpo = self.cuerpo.data
+        ancho_cadera = max(abs(v.co.x) for v in malla_cuerpo.vertices
+                           if abajo <= v.co.z <= arriba)
         for p in malla_cuerpo.polygons:
-            z = sum(malla_cuerpo.vertices[i].co.z for i in p.vertices) / len(p.vertices)
-            if abajo <= z <= arriba:
+            centro = sum((malla_cuerpo.vertices[i].co for i in p.vertices),
+                         Vector()) / len(p.vertices)
+            if not (abajo <= centro.z <= arriba):
+                continue
+            p.material_index = 1
+            es_cinturilla = centro.z > arriba - 0.035
+            es_franja = abs(centro.x) > ancho_cadera - 0.022 and centro.z < arriba - 0.05
+            if es_cinturilla or es_franja:
+                p.material_index = 2
+
+    def _malla_de_grupos(self, nombre, grupos, filtro=None, material=None,
+                         grosor=0.006, subdividir=True):
+        """Crea un objeto nuevo con caras de la malla base, ya enganchado al
+        esqueleto con los mismos pesos que el cuerpo."""
+        caras, _, grupos_cara = self.obj_datos
+        ys = [p[1] for p in self.v]
+        suelo = min(ys)
+
+        def conv(p):
+            return Vector((p[0] * self.escala, -p[2] * self.escala,
+                           (p[1] - suelo) * self.escala))
+
+        puntos = [conv(p) for p in self.v]
+        sel = []
+        for cara, g in zip(caras, grupos_cara):
+            if g not in grupos:
+                continue
+            centro = sum((puntos[i] for i in cara), Vector()) / len(cara)
+            if filtro is None or filtro(centro):
+                sel.append(cara)
+        if not sel:
+            return None
+
+        datos = bpy.data.meshes.new(nombre)
+        datos.from_pydata([tuple(p) for p in puntos], [], sel)
+        datos.validate()
+        obj = bpy.data.objects.new(nombre, datos)
+        bpy.context.collection.objects.link(obj)
+
+        # Los pesos van ANTES de limpiar: al borrar los vértices sueltos se
+        # renumera todo, y con los índices viejos la malla se deforma sola.
+        for hueso, pares in self.esq["weights"].items():
+            if hueso not in self.arm.data.bones:
+                continue
+            grupo = obj.vertex_groups.new(name=hueso)
+            for indice, peso in pares:
+                if indice < len(datos.vertices):
+                    grupo.add([indice], peso, "REPLACE")
+
+        bm = bmesh.new(); bm.from_mesh(datos)
+        bmesh.ops.delete(bm, geom=[x for x in bm.verts if not x.link_faces], context="VERTS")
+        bm.to_mesh(datos); bm.free()
+        for p in datos.polygons:
+            p.use_smooth = True
+        mod = obj.modifiers.new("Esqueleto", "ARMATURE")
+        mod.object = self.arm
+        obj.parent = self.arm
+        if grosor:
+            sol = obj.modifiers.new("Grosor", "SOLIDIFY")
+            sol.thickness = grosor
+            sol.offset = 1.0
+        if subdividir:
+            sub = obj.modifiers.new("Subdividir", "SUBSURF")
+            sub.levels = 1
+            sub.render_levels = 2
+        if material:
+            obj.data.materials.append(material)
+        return obj
+
+    def _pelo(self):
+        """Pelo corto pegado al cráneo.
+
+        La capa de ayuda de MakeHuman es para melenas: recortada queda como un
+        peluquín. Engordar las caras del propio cráneo da un rapado corto, que
+        además no se despega nunca de la cabeza."""
+        coronilla = self.art["head____tail"].z
+        frente = self.art["head____head"].y
+
+        def craneo(c):
+            if c.y < frente - 0.045:          # por delante, solo de la frente arriba
+                return c.z > coronilla - 0.062
+            return c.z > coronilla - 0.105
+
+        return self._malla_de_grupos(
+            "Pelo", {"body"}, filtro=craneo,
+            material=render.material_pelo(), grosor=0.007)
+
+    def _ojos(self):
+        """Los globos oculares salen de la geometría de ayuda de los ojos."""
+        return self._malla_de_grupos(
+            "Ojos", {"helper-l-eye", "helper-r-eye"},
+            material=render.material_ojo(), grosor=0, subdividir=True)
+
+    def _pintar_cejas(self):
+        """Dos cejas pintadas sobre la frente.
+
+        Sin ellas la cara se queda en blanco justo donde el ojo de quien mira
+        busca la expresión, y eso se nota incluso a tamaño de icono."""
+        if not self.ojos:
+            return
+        zs = [v.co.z for v in self.ojos.data.vertices]
+        ys = [v.co.y for v in self.ojos.data.vertices]
+        xs = [abs(v.co.x) for v in self.ojos.data.vertices]
+        alto_ojo, frente_ojo = max(zs), min(ys)
+        indice_pelo = len(self.cuerpo.data.materials)
+        self.cuerpo.data.materials.append(render.material_pelo())
+        malla = self.cuerpo.data
+        for p in malla.polygons:
+            c = sum((malla.vertices[i].co for i in p.vertices), Vector()) / len(p.vertices)
+            if (alto_ojo - 0.010 < c.z < alto_ojo + 0.004
+                    and c.y < frente_ojo + 0.020
+                    and 0.013 < abs(c.x) < max(xs) + 0.004):
+                p.material_index = indice_pelo
+
+    def _zapatillas(self):
+        """Zapatillas sobre el pie: ir descalzo es lo que más canta.
+
+        Se construyen con las caras del propio pie engordadas, así que calzan
+        solas y se deforman con el esqueleto sin pintar un solo peso."""
+        tobillo = self.art["foot.L____head"].z + 0.035
+        tela = render.material_mate((0.055, 0.06, 0.075, 1.0), 0.72)
+        zapa = self._malla_de_grupos(
+            "Zapatillas", {"body"}, filtro=lambda c: c.z < tobillo,
+            material=tela, grosor=0.016)
+        if zapa is None:
+            return None
+        # Suela clara: separa la zapatilla del suelo y le da peso visual.
+        suela = render.material_mate((0.40, 0.42, 0.46, 1.0), 0.5)
+        zapa.data.materials.append(suela)
+        malla_z = zapa.data
+        altura_suela = min(v.co.z for v in malla_z.vertices) + 0.020
+        for p in malla_z.polygons:
+            z = sum(malla_z.vertices[i].co.z for i in p.vertices) / len(p.vertices)
+            if z < altura_suela:
                 p.material_index = 1
+        return zapa
 
     # ----- rig --------------------------------------------------------
     def _montar_ik(self):
@@ -160,14 +299,20 @@ class Figura:
         así que los pies y las manos siguen clavados donde se los pusiera."""
         self.arm.location = Vector(desplazamiento)
 
-    def orientar(self, rot=(0, 0, 0), pos=(0, 0, 0)):
+    def orientar(self, rot=(0, 0, 0), pos=(0, 0, 0), cadera_en=None):
         """Gira y traslada el cuerpo entero arrastrando los objetivos de IK.
 
         Se usa para tumbar la figura en un banco: el rig trabaja en el mundo,
         así que los objetivos tienen que girar con ella o las manos y los pies
         se quedarían mirando hacia donde estaban."""
         m = Euler([math.radians(a) for a in rot]).to_matrix().to_4x4()
-        m.translation = Vector(pos)
+        if cadera_en is not None:
+            # Colocar por los pies no sirve en cuanto la figura se tumba o se
+            # reclina: lo que tiene que caer en el banco es la cadera.
+            m.translation = Vector(cadera_en) - m.to_3x3() @ Vector(
+                self.arm.data.bones["root"].head_local)
+        else:
+            m.translation = Vector(pos)
         self.arm.matrix_world = m
         for nombre, obj in self.objetivos.items():
             obj.location = m @ self.inicio[nombre]
@@ -186,6 +331,15 @@ class Figura:
                 self.girar(hueso, (0, 0, grados * 0.55))
             else:
                 self.girar(hueso, (0, 0, grados))
+
+    def palma(self, lado):
+        """Dónde ha quedado la palma después de resolver la IK.
+
+        Colgar la mancuerna del objetivo de la mano la deja flotando en cuanto
+        el brazo no llega: hay que leer dónde está la mano de verdad."""
+        bpy.context.view_layer.update()
+        hueso = self.arm.pose.bones["wrist." + lado]
+        return self.arm.matrix_world @ (hueso.head * 0.35 + hueso.tail * 0.65)
 
     def pos_hueso(self, hueso, punta=False):
         b = self.arm.data.bones[hueso]

@@ -1,6 +1,6 @@
 """Construye en Blender la figura humana: malla morfeada, esqueleto y materiales."""
-import math, os, sys
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sys, math
+sys.path.insert(0, "/home/user/trabajo2")
 import bpy, bmesh
 from mathutils import Vector
 import malla

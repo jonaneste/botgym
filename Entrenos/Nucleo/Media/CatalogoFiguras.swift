@@ -9,6 +9,11 @@ public enum CatalogoFiguras {
 
     /// Nombre normalizado del ejercicio -> base del fichero, sin extensión.
     ///
+    /// Dos nombres solo comparten figura cuando el gesto y el material son el
+    /// mismo: el jalón con agarre neutro vale para el jalón al pecho, pero las
+    /// elevaciones en polea no valen para las de mancuerna, porque lo que se
+    /// ve en el vídeo es de dónde tira el peso.
+    ///
     /// Los ficheros son `<clave>.mp4` (bucle de la ejecución) y
     /// `<clave>-icono.png` (fotograma suelto para las listas).
     public static let claves: [String: String] = Dictionary(
@@ -20,6 +25,23 @@ public enum CatalogoFiguras {
         "Sentadilla a cajón (o prensa)": "sentadilla",
         "Press militar con mancuernas": "press-militar-mancuernas",
         "Press banca con barra": "press-banca",
+        "Remo con barra": "remo-con-barra",
+        "Peso muerto rumano": "peso-muerto-rumano",
+        "Peso muerto": "peso-muerto",
+        "Elevaciones laterales": "elevaciones-laterales",
+        "Plancha": "plancha",
+        "Jalón al pecho": "jalon-al-pecho",
+        "Jalón con agarre neutro": "jalon-al-pecho",
+        "Face pull": "face-pull",
+        "Pallof press": "pallof-press",
+        "Press inclinado con mancuernas": "press-inclinado-mancuernas",
+        "Press inclinado con mancuernas, agarre neutro": "press-inclinado-mancuernas",
+        "Curl con barra": "curl-con-barra",
+        "Curl martillo": "curl-martillo",
+        "Pájaros": "pajaros",
+        "Dominadas agarre neutro (o jalón)": "dominadas-neutro",
+        "Remo en polea sentado": "remo-en-polea-sentado",
+        "Gemelo de pie": "gemelo-de-pie",
     ]
 
     /// `nil` si ese ejercicio todavía no tiene figura.

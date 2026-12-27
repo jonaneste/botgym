@@ -2,8 +2,7 @@
 vertices, caras por grupo y el esqueleto con sus pesos."""
 import json, os
 
-DATOS = os.environ.get("DATOS_MAKEHUMAN",
-                       os.path.expanduser("~/.cache/forja-makehuman"))
+DATOS = "/home/user/descargas/mh"
 BASE = os.path.join(DATOS, "base.obj")
 MH = os.path.join(DATOS, "makehuman-master/makehuman/data")
 
