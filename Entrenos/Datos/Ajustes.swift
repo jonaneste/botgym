@@ -21,6 +21,14 @@ final class Ajustes {
         22.5, 25, 27.5, 30, 32.5, 35, 40, 45, 50,
     ]
 
+    /// Lo que pesa la barra que se usa, en kg. La olímpica son 20, pero las
+    /// cortas y las de hex pesan otra cosa y eso cambia todo el reparto.
+    var pesoBarra: Double = CalculadoraDiscos.barraHabitual
+
+    /// Discos que hay en el gimnasio, en kg. Uno por peso, no por unidad: lo
+    /// que importa es qué tamaños existen, y de cada uno siempre hay un par.
+    var discosDisponibles: [Double] = CalculadoraDiscos.discosHabituales
+
     /// RIR objetivo por defecto, para los ejercicios donde la rutina no lo fija.
     var rirPorDefectoMin: Int = 1
     var rirPorDefectoMax: Int = 2
@@ -136,6 +144,11 @@ final class Ajustes {
             incrementoTiempo: incrementoTiempo,
             mancuernasDisponibles: mancuernasDisponibles
         )
+    }
+
+    /// La calculadora con la barra y los discos de este gimnasio.
+    var calculadoraDiscos: CalculadoraDiscos {
+        CalculadoraDiscos(barra: pesoBarra, discos: discosDisponibles)
     }
 
     // MARK: - Carga
