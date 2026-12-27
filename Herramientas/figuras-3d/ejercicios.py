@@ -20,6 +20,7 @@ class Sentadilla:
     nombre = "Sentadilla"
     camara = ((2.15, -2.35, 1.35), (0, 0.06, 0.98), 55)
     centro_luz = (0, 0, 1.05)
+    centro_icono = (0, 0.06, 1.02)
 
     def montar(self, f):
         self.barra = equipo.barra()
@@ -51,6 +52,7 @@ class PressBanca:
     nombre = "Press banca con barra"
     camara = ((2.05, -1.35, 1.45), (0, 0.85, 0.78), 52)
     centro_luz = (0, 0.9, 0.85)
+    centro_icono = (0, 0.95, 0.78)
 
     def montar(self, f):
         self.alto_banco = 0.46
@@ -82,6 +84,7 @@ class PressMilitar:
     nombre = "Press militar con mancuernas"
     camara = ((2.1, -2.8, 1.65), (0, 0.05, 1.18), 52)
     centro_luz = (0, 0, 1.25)
+    centro_icono = (0, 0.05, 1.30)
 
     def montar(self, f):
         self.pesas = {lado: equipo.mancuerna(f"Mancuerna{lado}", kilos=16) for lado in "LR"}

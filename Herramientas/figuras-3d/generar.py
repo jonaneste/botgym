@@ -24,35 +24,49 @@ def recorrido(i):
     return min(max(t, 0.0), 1.0)
 
 
-def main(clave, ancho=640, alto=720, muestras=28, icono_px=512):
-    E = ejercicios.TODOS[clave]()
-    f = Figura()
-    E.montar(f)
-    render.estudio(E.centro_luz)
-    render.suelo()
+def video(E, f, clave, ancho, alto, muestras):
     pos, mira, lente = E.camara
     render.camara(pos, mira, lente)
     os.makedirs(f"{SALIDA}/{clave}", exist_ok=True)
-
     render.ajustes(ancho, alto, muestras)
     for i in range(FOTOGRAMAS):
         E.pose(f, recorrido(i))
         f.ajustar_polos()
         render.pintar(f"{SALIDA}/{clave}/f{i:03d}.png")
-
     subprocess.run([
         "ffmpeg", "-y", "-framerate", str(FPS), "-i", f"{SALIDA}/{clave}/f%03d.png",
         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "23",
         "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-movflags", "+faststart",
         f"{SALIDA}/{clave}.mp4"], check=True, capture_output=True)
 
-    # El icono sale de la misma escena, con fondo transparente y encuadre corto.
-    E.pose(f, 0.65)
+
+def icono(E, f, clave, suelo, lado=512, muestras=40):
+    """Fotograma suelto, sin suelo y con fondo transparente, para las listas.
+
+    La cámara se acerca a la figura: el encuadre del vídeo dejaría al muñeco
+    de treinta puntos de alto en una fila de la biblioteca."""
+    E.pose(f, 0.72)
     f.ajustar_polos()
-    bpy.context.scene.render.film_transparent = True
-    render.ajustes(icono_px, icono_px, muestras + 12)
+    suelo.hide_render = True
+    pos, mira, lente = E.camara
+    cerca = tuple(m + (p - m) * 0.72 for p, m in zip(pos, mira))
+    render.camara(cerca, E.centro_icono, lente)
+    render.ajustes(lado, lado, muestras)
     bpy.context.scene.render.film_transparent = True
     render.pintar(f"{SALIDA}/{clave}-icono.png")
+    suelo.hide_render = False
+    bpy.context.scene.render.film_transparent = False
+
+
+def main(clave, ancho=640, alto=720, muestras=28):
+    E = ejercicios.TODOS[clave]()
+    f = Figura()
+    E.montar(f)
+    render.estudio(E.centro_luz)
+    plano = render.suelo()
+    if os.environ.get("SOLO_ICONO") != "1":
+        video(E, f, clave, ancho, alto, muestras)
+    icono(E, f, clave, plano)
 
 
 if __name__ == "__main__":
