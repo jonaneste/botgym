@@ -6,6 +6,8 @@ import SwiftUI
 /// sí o un no. Como puntos se lee de un vistazo, que es justo lo que hace falta
 /// en una pantalla a la que se entra entre serie y serie.
 struct TarjetaConstancia: View {
+    @Environment(\.dynamicTypeSize) private var tamañoTexto
+
     let semanas: [SemanaDeConstancia]
 
     /// El punto crece con el tamaño de texto del sistema: a 10 puntos fijos,
@@ -17,18 +19,20 @@ struct TarjetaConstancia: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 0) {
-                CifraDestacada(
-                    valor: "\(actual?.sesiones ?? 0)/\(actual?.suelo ?? 0)",
-                    etiqueta: "Sesiones esta semana",
-                    color: colorDeSemana(actual)
-                )
-                Divider().frame(height: 28)
-                CifraDestacada(
-                    valor: "\(racha)",
-                    etiqueta: Formato.palabra(racha, "semana cumplida", "semanas seguidas"),
-                    color: racha > 0 ? Paleta.logrado : .primary
-                )
+            // A tamaños de accesibilidad las dos cifras no caben en fila, igual
+            // que en la cabecera de inicio: los números crecen y las etiquetas
+            // de dos palabras se quedarían encogidas o cortadas.
+            if tamañoTexto.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 10) {
+                    cifraSesiones
+                    cifraRacha
+                }
+            } else {
+                HStack(spacing: 0) {
+                    cifraSesiones
+                    Divider().frame(height: 28)
+                    cifraRacha
+                }
             }
 
             HStack(spacing: 6) {
@@ -44,6 +48,22 @@ struct TarjetaConstancia: View {
             .accessibilityValue(resumenParaVoiceOver)
         }
         .padding(.vertical, 6)
+    }
+
+    private var cifraSesiones: some View {
+        CifraDestacada(
+            valor: "\(actual?.sesiones ?? 0)/\(actual?.suelo ?? 0)",
+            etiqueta: "Sesiones esta semana",
+            color: colorDeSemana(actual)
+        )
+    }
+
+    private var cifraRacha: some View {
+        CifraDestacada(
+            valor: "\(racha)",
+            etiqueta: Formato.palabra(racha, "semana cumplida", "semanas seguidas"),
+            color: racha > 0 ? Paleta.logrado : .primary
+        )
     }
 
     /// El color por sí solo no vale —rojo y verde son justo el par que peor se
@@ -62,7 +82,12 @@ struct TarjetaConstancia: View {
                 Circle().strokeBorder(Paleta.insuficiente, lineWidth: 2)
             }
         }
-        .frame(width: ladoDelPunto, height: ladoDelPunto)
+        // Un máximo, no un tamaño fijo: con el cuerpo de accesibilidad más
+        // grande el punto crecía hasta que los ocho no cabían en la tarjeta y
+        // el primero y el último salían cortados. Así crecen con el texto
+        // mientras quepan, y se reparten el ancho cuando no.
+        .aspectRatio(1, contentMode: .fit)
+        .frame(maxWidth: ladoDelPunto, maxHeight: ladoDelPunto)
     }
 
     private func colorDeSemana(_ semana: SemanaDeConstancia?) -> Color {

@@ -8,6 +8,8 @@ import SwiftUI
 /// lunes. Esto sale de la rotación de la carpeta y de lo último que hiciste,
 /// así que saltarse una semana no lo descoloca.
 struct TarjetaLoQueToca: View {
+    @Environment(\.dynamicTypeSize) private var tamañoTexto
+
     let toque: ToqueDeRotacion
     let carpeta: String
     let rutina: Rutina
@@ -17,16 +19,22 @@ struct TarjetaLoQueToca: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                Text(titulo)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .textCase(.uppercase)
-                Spacer(minLength: 0)
-                Text(carpeta)
-                    .font(.caption2.weight(.medium))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+            // A tamaños de accesibilidad los dos textos no caben en una fila:
+            // «Hoy toca» partía en dos líneas y el nombre de la carpeta se
+            // cortaba a «Rutina 5 d…». Ahí se apilan, igual que hace la
+            // cabecera de inicio.
+            if tamañoTexto.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 2) {
+                    encabezado
+                    nombreDeCarpeta
+                }
+            } else {
+                HStack(spacing: 8) {
+                    encabezado
+                    Spacer(minLength: 0)
+                    nombreDeCarpeta
+                        .lineLimit(1)
+                }
             }
 
             HStack(spacing: 12) {
@@ -61,6 +69,19 @@ struct TarjetaLoQueToca: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .tarjeta(relleno: 14)
+    }
+
+    private var encabezado: some View {
+        Text(titulo)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .textCase(.uppercase)
+    }
+
+    private var nombreDeCarpeta: some View {
+        Text(carpeta)
+            .font(.caption2.weight(.medium))
+            .foregroundStyle(.secondary)
     }
 
     /// «Hoy toca» mientras no hayas entrenado. Después, decirlo otra vez sería

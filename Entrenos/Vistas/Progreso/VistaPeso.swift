@@ -19,6 +19,7 @@ struct VistaPeso: View {
     @State private var kgEscrito: Double = 0
 
     @FocusState private var campoEnfocado: Bool
+    @Environment(\.dynamicTypeSize) private var tamañoTexto
 
     @ScaledMetric(relativeTo: .caption) private var altoGrafica: CGFloat = 170
 
@@ -87,28 +88,67 @@ struct VistaPeso: View {
 
     // MARK: - Resumen
 
+    /// Una cifra del resumen. Se identifica por su etiqueta, que es única
+    /// entre las tres: con un `UUID` nuevo en cada cálculo, el `ForEach` se
+    /// reconstruiría entero en cada redibujado.
+    private struct CifraResumen: Identifiable {
+        var id: String { etiqueta }
+        let valor: String
+        let etiqueta: String
+        var color: Color = .primary
+    }
+
+    private var cifrasDelResumen: [CifraResumen] {
+        var cifras = [CifraResumen(
+            valor: Formato.peso(tendencia.mediaActual ?? 0, conUnidad: false),
+            etiqueta: "Media de la semana",
+            color: Paleta.acento
+        )]
+        if let cambio = tendencia.cambioPorSemana {
+            cifras.append(CifraResumen(
+                valor: textoCambio(cambio),
+                etiqueta: "Por semana",
+                color: colorCambio(cambio)
+            ))
+        }
+        if let faltan = tendencia.faltanAlObjetivo, faltan > 0 {
+            cifras.append(CifraResumen(
+                valor: Formato.peso(faltan, conUnidad: false),
+                etiqueta: "Para el objetivo"
+            ))
+        }
+        return cifras
+    }
+
     private var seccionResumen: some View {
         Section {
-            HStack(spacing: 0) {
-                CifraDestacada(
-                    valor: Formato.peso(tendencia.mediaActual ?? 0, conUnidad: false),
-                    etiqueta: "Media de la semana",
-                    color: Paleta.acento
-                )
-                if let cambio = tendencia.cambioPorSemana {
-                    Divider().frame(height: 28)
-                    CifraDestacada(
-                        valor: textoCambio(cambio),
-                        etiqueta: "Por semana",
-                        color: colorCambio(cambio)
-                    )
-                }
-                if let faltan = tendencia.faltanAlObjetivo, faltan > 0 {
-                    Divider().frame(height: 28)
-                    CifraDestacada(
-                        valor: Formato.peso(faltan, conUnidad: false),
-                        etiqueta: "Para el objetivo"
-                    )
+            // Hasta tres cifras en una fila no caben a tamaños de
+            // accesibilidad. Ahí se apilan, y entonces las barras separadoras
+            // sobran: entre dos filas no separan nada.
+            Group {
+                if tamañoTexto.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(cifrasDelResumen) { cifra in
+                            CifraDestacada(
+                                valor: cifra.valor,
+                                etiqueta: cifra.etiqueta,
+                                color: cifra.color
+                            )
+                        }
+                    }
+                } else {
+                    HStack(spacing: 0) {
+                        ForEach(Array(cifrasDelResumen.enumerated()), id: \.element.id) { indice, cifra in
+                            if indice > 0 {
+                                Divider().frame(height: 28)
+                            }
+                            CifraDestacada(
+                                valor: cifra.valor,
+                                etiqueta: cifra.etiqueta,
+                                color: cifra.color
+                            )
+                        }
+                    }
                 }
             }
             .padding(.vertical, 6)

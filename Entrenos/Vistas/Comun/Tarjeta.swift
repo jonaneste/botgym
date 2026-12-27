@@ -79,6 +79,11 @@ struct CifraDestacada: View {
                 .lineLimit(etiqueta.contains(" ") ? 2 : 1)
                 .minimumScaleFactor(0.6)
                 .multilineTextAlignment(.center)
+                // Sin esto, una etiqueta que ni partida ni encogida al 60 %
+                // cabe —«SEMANAS SEGUIDAS» con el cuerpo de accesibilidad más
+                // grande— no se recorta: se sale de la tarjeta por los dos
+                // lados. Así acepta el ancho que le dan y crece hacia abajo.
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
