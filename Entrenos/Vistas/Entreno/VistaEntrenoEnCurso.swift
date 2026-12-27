@@ -532,14 +532,21 @@ struct VistaEntrenoEnCurso: View {
             // apagado que el propio título y la salida de la pantalla parecía
             // deshabilitada. Relleno tampoco vale: dentro de la barra, el
             // estilo prominente pinta la cápsula en claro y el texto en negro.
+            //
+            // El color tiene que mirar si está habilitado. Al darle el acento
+            // a mano se pisa el apagado que pone el sistema, y sin ninguna
+            // serie marcada el botón salía en azul lleno: idéntico a cuando sí
+            // se puede pulsar, de modo que el toque no hacía nada y no había
+            // forma de saber por qué.
+            let puedeTerminar = entreno.seriesCompletadas > 0
             Button {
                 mostrarFinalizar = true
             } label: {
                 Text("Terminar")
                     .fontWeight(.semibold)
-                    .foregroundStyle(Paleta.acento)
+                    .foregroundStyle(puedeTerminar ? Paleta.acento : Color.secondary)
             }
-            .disabled(entreno.seriesCompletadas == 0)
+            .disabled(!puedeTerminar)
         }
     }
 }

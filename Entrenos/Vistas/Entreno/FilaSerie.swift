@@ -219,6 +219,11 @@ struct FilaSerie: View {
     private var casillaCompletada: some View {
         Button {
             controlador.alternarCompletada(serie, de: ejercicio, ajustes: ajustes)
+            // Al dar la serie por hecha se acabó de escribir, y lo siguiente
+            // es descansar. Dejando el teclado abierto, entre él y la barra de
+            // descanso tapaban la serie que se acaba de marcar, que es justo
+            // lo que hay que poder mirar.
+            if serie.completada { cerrarTeclado() }
         } label: {
             Image(systemName: serie.completada ? "checkmark.circle.fill" : "circle")
                 .font(.system(size: ladoCasilla))

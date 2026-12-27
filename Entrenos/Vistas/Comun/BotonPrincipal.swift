@@ -16,17 +16,34 @@ struct BotonPrincipal: ButtonStyle {
     var alto: CGFloat = 50
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.body.weight(.semibold))
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity, minHeight: alto)
-            .background(color, in: .capsule)
-            // Al pulsar se oscurece y encoge un pelo. Con el móvil apoyado en
-            // el banco y el pulgar tapando el botón, el cambio de tamaño se ve
-            // por el borde aunque el dedo esconda el color.
-            .opacity(configuration.isPressed ? 0.85 : 1)
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+        Cuerpo(configuration: configuration, color: color, alto: alto)
+    }
+
+    /// Una vista aparte porque `@Environment` no se actualiza dentro de un
+    /// `ButtonStyle`, que no es una vista. Hace falta para saber si el botón
+    /// está habilitado: dar el color a mano pisa el apagado del sistema, y un
+    /// botón deshabilitado que se pinta igual que uno pulsable es un toque que
+    /// no hace nada sin decir por qué. Ya pasó con el «Terminar» de la barra.
+    private struct Cuerpo: View {
+        @Environment(\.isEnabled) private var habilitado
+
+        let configuration: Configuration
+        let color: Color
+        let alto: CGFloat
+
+        var body: some View {
+            configuration.label
+                .font(.body.weight(.semibold))
+                .foregroundStyle(habilitado ? Color.white : Color.white.opacity(0.6))
+                .frame(maxWidth: .infinity, minHeight: alto)
+                .background(habilitado ? color : Color.secondary.opacity(0.3), in: .capsule)
+                // Al pulsar se oscurece y encoge un pelo. Con el móvil apoyado
+                // en el banco y el pulgar tapando el botón, el cambio de tamaño
+                // se ve por el borde aunque el dedo esconda el color.
+                .opacity(configuration.isPressed ? 0.85 : 1)
+                .scaleEffect(configuration.isPressed ? 0.98 : 1)
+                .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+        }
     }
 }
 
@@ -38,11 +55,24 @@ struct BotonSecundario: ButtonStyle {
     var alto: CGFloat = 44
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(Paleta.acento)
-            .frame(maxWidth: .infinity, minHeight: alto)
-            .opacity(configuration.isPressed ? 0.6 : 1)
+        Cuerpo(configuration: configuration, alto: alto)
+    }
+
+    /// Mismo motivo que en `BotonPrincipal`: el acento dado a mano taparía el
+    /// apagado del sistema cuando el botón no se puede pulsar.
+    private struct Cuerpo: View {
+        @Environment(\.isEnabled) private var habilitado
+
+        let configuration: Configuration
+        let alto: CGFloat
+
+        var body: some View {
+            configuration.label
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(habilitado ? Paleta.acento : Color.secondary)
+                .frame(maxWidth: .infinity, minHeight: alto)
+                .opacity(configuration.isPressed ? 0.6 : 1)
+        }
     }
 }
 
