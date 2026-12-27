@@ -10,6 +10,7 @@ struct VistaPlan: View {
     @Query(sort: \Rutina.orden) private var rutinas: [Rutina]
 
     @State private var diaAAnotar: DiaPlanificado?
+    @State private var confirmarBorrado = false
     /// Las carreras ya fusionadas: Salud, archivo y las anotadas a mano, sin
     /// duplicados. Es de dónde salen los kilómetros hechos.
     @State private var carreras: [Carrera] = []
@@ -66,12 +67,42 @@ struct VistaPlan: View {
             }
         }
         .navigationTitle("Plan")
+        .toolbar {
+            if !dias.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Quitar", role: .destructive) { confirmarBorrado = true }
+                        .foregroundStyle(Paleta.insuficiente)
+                }
+            }
+        }
+        // Un plan que ya pasó deja esta pantalla llena de días en rojo y
+        // apuntando a rutinas que quizá ya no existan, y hasta ahora no había
+        // forma de quitarlo sin borrar toda la app.
+        .confirmationDialog(
+            nombreDelPlan.map { "¿Quitar «\($0)»?" } ?? "¿Quitar el plan?",
+            isPresented: $confirmarBorrado,
+            titleVisibility: .visible
+        ) {
+            Button("Quitar el plan", role: .destructive) {
+                RepositorioPlan(contexto: contexto).borrarTodo()
+            }
+            Button("Cancelar", role: .cancel) {}
+        } message: {
+            Text("Se va el calendario. Tus entrenos y tus carreras se quedan: van por su lado.")
+        }
         .onAppear { carreras = RepositorioCarreras(contexto: contexto).todas() }
         .sheet(item: $diaAAnotar) { dia in
             VistaAnotarCarrera(dia: dia) { kilometros, minutos in
                 anotar(dia, kilometros: kilometros, minutos: minutos)
             }
         }
+    }
+
+    /// El nombre del plan cargado, si todos los días son del mismo. Con más
+    /// de uno se pregunta sin nombrarlo, porque el botón los quita todos.
+    private var nombreDelPlan: String? {
+        let nombres = Set(dias.map(\.nombrePlan)).filter { !$0.isEmpty }
+        return nombres.count == 1 ? nombres.first : nil
     }
 
     // MARK: - Cuenta atrás

@@ -30,6 +30,7 @@ plan](ESQUEMA-PLAN-JSON.md), y se distingue de ellos por su clave: `borrar`.
   "borrar": {
     "carpetas": ["Media maratón"],
     "rutinas": ["Lunes – Empuje"],
+    "planes": ["Media maratón Vitoria-Gasteiz"],
     "entrenosVacios": true
   }
 }
@@ -42,6 +43,7 @@ plan](ESQUEMA-PLAN-JSON.md), y se distingue de ellos por su clave: `borrar`.
 | `version` | entero | Siempre `1` por ahora. |
 | `borrar.carpetas` | lista de texto | Carpetas a borrar. **Se llevan sus rutinas**, que si no quedarían sueltas en «Sin carpeta» justo al limpiar. |
 | `borrar.rutinas` | lista de texto | Rutinas a borrar, estén donde estén. |
+| `borrar.planes` | lista de texto | Planes a borrar, por el nombre con el que se cargaron. Se van todos sus días. Un plan cuya fecha objetivo ya pasó no estorba en la pantalla de entrenar, pero deja la del plan llena de días marcados como saltados. |
 | `borrar.entrenosVacios` | booleano | Borra los entrenos finalizados sin ninguna serie anotada. |
 | `borrar.ejerciciosDuplicados` | booleano | De cada nombre repetido en la biblioteca deja uno. **Nunca borra el que tiene historial**, y si varios lo tienen no toca ninguno. |
 

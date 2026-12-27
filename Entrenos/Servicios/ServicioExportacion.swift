@@ -75,7 +75,8 @@ struct ServicioExportacion {
                 km: dia.kilometros,
                 kmHechos: dia.kilometrosHechos,
                 rutina: dia.nombreRutina,
-                hecho: dia.hecho
+                hecho: dia.hecho,
+                plan: dia.nombrePlan.isEmpty ? nil : dia.nombrePlan
             )
         }
     }

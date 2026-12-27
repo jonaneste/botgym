@@ -127,4 +127,35 @@ final class LectorBorradoJSONTests: XCTestCase {
         let json = "{ \"version\": 1, \"borrar\": { \"ejerciciosDuplicados\": 1 } }"
         XCTAssertTrue(try LectorBorradoJSON.leer(json).ejerciciosDuplicados)
     }
+
+    // MARK: - Planes
+
+    func testLeeLosPlanes() throws {
+        let borrado = try LectorBorradoJSON.leer("""
+        {"version": 1, "borrar": {"planes": ["Media maratón Vitoria-Gasteiz"]}}
+        """)
+        XCTAssertEqual(borrado.planes, ["Media maratón Vitoria-Gasteiz"])
+        XCTAssertTrue(borrado.carpetas.isEmpty)
+        XCTAssertFalse(borrado.estaVacio)
+    }
+
+    func testUnArchivoSoloConPlanesNoEstaVacio() throws {
+        let borrado = try LectorBorradoJSON.leer("""
+        {"version": 1, "borrar": {"planes": ["Uno"]}}
+        """)
+        XCTAssertFalse(borrado.estaVacio)
+    }
+
+    func testUnPlanConNombreVacioSeRechaza() {
+        // Un nombre vacío casaría con los días que no llevan plan apuntado.
+        XCTAssertThrowsError(try LectorBorradoJSON.leer("""
+        {"version": 1, "borrar": {"planes": ["  "]}}
+        """))
+    }
+
+    func testLasListasVaciasSiguenSiendoUnArchivoVacio() {
+        XCTAssertThrowsError(try LectorBorradoJSON.leer("""
+        {"version": 1, "borrar": {"carpetas": [], "rutinas": [], "planes": []}}
+        """))
+    }
 }

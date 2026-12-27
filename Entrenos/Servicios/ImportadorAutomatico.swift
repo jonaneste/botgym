@@ -62,7 +62,12 @@ enum ImportadorAutomatico {
                 let hecho = BorradorRemoto(contexto: contexto).aplicar(borrado)
                 resumen.borrado.carpetas += hecho.carpetas
                 resumen.borrado.rutinas += hecho.rutinas
+                resumen.borrado.planes += hecho.planes
                 resumen.borrado.entrenos += hecho.entrenos
+                // Faltaba, y no era inocuo: un archivo que solo pidiera
+                // limpiar repetidos los borraba de verdad pero dejaba el
+                // resumen a cero, así que el aviso lo daba por ilegible.
+                resumen.borrado.ejercicios += hecho.ejercicios
                 ExportadorAutomatico.compartido.descartarPropuesta(propuesta)
                 continue
             }

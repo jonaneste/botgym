@@ -13,11 +13,13 @@ struct BorradorRemoto {
     struct Resultado: Equatable {
         var carpetas: [String] = []
         var rutinas: [String] = []
+        var planes: [String] = []
         var entrenos: Int = 0
         var ejercicios: [String] = []
 
         var huboAlgo: Bool {
-            !carpetas.isEmpty || !rutinas.isEmpty || entrenos > 0 || !ejercicios.isEmpty
+            !carpetas.isEmpty || !rutinas.isEmpty || !planes.isEmpty
+                || entrenos > 0 || !ejercicios.isEmpty
         }
     }
 
@@ -53,6 +55,18 @@ struct BorradorRemoto {
             }
         }
 
+        for nombre in borrado.planes {
+            let dias = diasDelPlan(llamado: nombre)
+            guard !dias.isEmpty else { continue }
+            // El nombre que se apunta es el que está guardado, no el que venía
+            // en el archivo: así el aviso dice lo que había de verdad aunque
+            // el archivo lo escribiera sin tildes.
+            resultado.planes.append(dias[0].nombrePlan)
+            for dia in dias {
+                contexto.delete(dia)
+            }
+        }
+
         if borrado.entrenosVacios {
             for entreno in entrenosVacios() {
                 resultado.entrenos += 1
@@ -83,6 +97,14 @@ struct BorradorRemoto {
         let descriptor = FetchDescriptor<CarpetaRutinas>()
         let todas = (try? contexto.fetch(descriptor)) ?? []
         return todas.filter { Ejercicio.normalizar($0.nombre) == buscado }
+    }
+
+    /// Se recoge en un array antes de borrar: mutar la colección que se está
+    /// recorriendo corrompe el recorrido a mitad.
+    private func diasDelPlan(llamado nombre: String) -> [DiaPlanificado] {
+        let buscado = Ejercicio.normalizar(nombre)
+        let todos = (try? contexto.fetch(FetchDescriptor<DiaPlanificado>())) ?? []
+        return todos.filter { Ejercicio.normalizar($0.nombrePlan) == buscado }
     }
 
     private func rutinas(llamadas nombre: String) -> [Rutina] {

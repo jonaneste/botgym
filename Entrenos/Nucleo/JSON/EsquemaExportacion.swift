@@ -108,10 +108,18 @@ public struct DiaPlanExportado: Codable, Equatable, Sendable {
     public var kmHechos: Double?
     public var rutina: String?
     public var hecho: Bool
+    /// El plan al que pertenece el día.
+    ///
+    /// Sin esto el plan es anónimo para quien lee el archivo: se ven 71 días
+    /// y no se sabe de qué plan son, así que tampoco se puede pedir que se
+    /// borre por su nombre. Es opcional porque los archivos de antes no lo
+    /// llevan.
+    public var plan: String?
 
     public init(
         fecha: Date, tipo: String, titulo: String, notas: String = "",
-        km: Double? = nil, kmHechos: Double? = nil, rutina: String? = nil, hecho: Bool = false
+        km: Double? = nil, kmHechos: Double? = nil, rutina: String? = nil,
+        hecho: Bool = false, plan: String? = nil
     ) {
         self.fecha = fecha
         self.tipo = tipo
@@ -121,6 +129,7 @@ public struct DiaPlanExportado: Codable, Equatable, Sendable {
         self.kmHechos = kmHechos
         self.rutina = rutina
         self.hecho = hecho
+        self.plan = plan
     }
 }
 

@@ -57,26 +57,6 @@ struct VistaEntrenoInicio: View {
                     .filaDesnuda(arriba: 8, abajo: 4)
                 }
 
-                Section {
-                    NavigationLink {
-                        VistaPlan()
-                    } label: {
-                        HStack {
-                            Label("Ver el plan completo", systemImage: "calendar")
-                                .font(.subheadline.weight(.medium))
-                            Spacer()
-                            // La cuenta atrás, aquí y no solo dentro del plan:
-                            // es el número que mueve todo lo demás, y escondido
-                            // tras un toque no mueve nada.
-                            if let faltan = diasHastaLaCompeticion {
-                                Text(faltan == 0 ? "¡Hoy!" : "faltan \(faltan) días")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(Paleta.carrera)
-                            }
-                        }
-                    }
-                    .filaDesnuda(arriba: 0, abajo: 8)
-                }
             } else if let toque, let rutina = rutinaDelToque {
                 Section {
                     TarjetaLoQueToca(
@@ -88,6 +68,35 @@ struct VistaEntrenoInicio: View {
                         controlador.empezar(desde: rutina)
                     }
                     .filaDesnuda(arriba: 8, abajo: 4)
+                }
+            }
+
+            // Fuera del `if` de arriba: antes el enlace solo salía si hoy era
+            // un día del plan, así que al acabarse el plan la pantalla se
+            // volvía inalcanzable con el calendario todavía cargado dentro.
+            if !diasDePlan.isEmpty {
+                Section {
+                    NavigationLink {
+                        VistaPlan()
+                    } label: {
+                        HStack {
+                            Label(
+                                planTerminado ? "Ver el plan terminado" : "Ver el plan completo",
+                                systemImage: "calendar"
+                            )
+                            .font(.subheadline.weight(.medium))
+                            Spacer()
+                            // La cuenta atrás, aquí y no solo dentro del plan:
+                            // es el número que mueve todo lo demás, y escondido
+                            // tras un toque no mueve nada.
+                            if let faltan = diasHastaLaCompeticion, faltan >= 0 {
+                                Text(faltan == 0 ? "¡Hoy!" : "faltan \(faltan) días")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(Paleta.carrera)
+                            }
+                        }
+                    }
+                    .filaDesnuda(arriba: 0, abajo: 8)
                 }
             }
 
@@ -195,6 +204,13 @@ struct VistaEntrenoInicio: View {
         )
         toque = siguiente
         rutinaDelToque = siguiente.flatMap { Rutina.buscar(nombre: $0.toca, en: rutinas) }
+    }
+
+    /// Un plan cuyo último día ya pasó. Sigue cargado y se puede consultar,
+    /// pero ya no manda sobre lo que toca hoy.
+    private var planTerminado: Bool {
+        guard let ultimo = diasDePlan.last?.fecha else { return false }
+        return ultimo < CalendarioEntrenos.es.startOfDay(for: Date())
     }
 
     private var diaDeHoy: DiaPlanificado? {

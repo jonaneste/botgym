@@ -16,6 +16,14 @@ public struct BorradoImportado: Equatable, Sendable {
     public var carpetas: [String]
     /// Rutinas a borrar, por nombre, estén en la carpeta que estén.
     public var rutinas: [String]
+    /// Planes a borrar, por nombre. Con ellos se van todos sus días.
+    ///
+    /// Un plan que ya pasó no estorba en la pantalla de entrenar, porque no le
+    /// quedan días futuros, pero deja la del plan llena de días marcados como
+    /// saltados y apuntando a rutinas que quizá ya no existan. Hasta ahora no
+    /// había forma de quitarlo desde fuera, y la de dentro borraba el plan
+    /// entero sin mirar cuál: por eso aquí va por nombre, como las carpetas.
+    public var planes: [String]
     /// Entrenos finalizados que no tienen ninguna serie con algo anotado.
     ///
     /// Es el único borrado de historial que se admite, y solo porque no borra
@@ -32,17 +40,20 @@ public struct BorradoImportado: Equatable, Sendable {
     public init(
         carpetas: [String] = [],
         rutinas: [String] = [],
+        planes: [String] = [],
         entrenosVacios: Bool = false,
         ejerciciosDuplicados: Bool = false
     ) {
         self.carpetas = carpetas
         self.rutinas = rutinas
+        self.planes = planes
         self.entrenosVacios = entrenosVacios
         self.ejerciciosDuplicados = ejerciciosDuplicados
     }
 
     public var estaVacio: Bool {
-        carpetas.isEmpty && rutinas.isEmpty && !entrenosVacios && !ejerciciosDuplicados
+        carpetas.isEmpty && rutinas.isEmpty && planes.isEmpty
+            && !entrenosVacios && !ejerciciosDuplicados
     }
 }
 
@@ -104,12 +115,13 @@ public enum LectorBorradoJSON {
         guard let borrar = borrarCrudo as? [String: Any] else {
             throw ErrorImportacion(
                 ruta: "borrar",
-                mensaje: "Tiene que ser un objeto con «carpetas», «rutinas», «entrenosVacios» o «ejerciciosDuplicados»."
+                mensaje: "Tiene que ser un objeto con «carpetas», «rutinas», «planes», «entrenosVacios» o «ejerciciosDuplicados»."
             )
         }
 
         let carpetas = try nombres(borrar["carpetas"], ruta: "borrar.carpetas")
         let rutinas = try nombres(borrar["rutinas"], ruta: "borrar.rutinas")
+        let planes = try nombres(borrar["planes"], ruta: "borrar.planes")
 
         let entrenosVacios = try booleano(borrar["entrenosVacios"], ruta: "borrar.entrenosVacios")
         let duplicados = try booleano(borrar["ejerciciosDuplicados"], ruta: "borrar.ejerciciosDuplicados")
@@ -117,6 +129,7 @@ public enum LectorBorradoJSON {
         let resultado = BorradoImportado(
             carpetas: carpetas,
             rutinas: rutinas,
+            planes: planes,
             entrenosVacios: entrenosVacios,
             ejerciciosDuplicados: duplicados
         )
@@ -128,7 +141,7 @@ public enum LectorBorradoJSON {
         guard !resultado.estaVacio else {
             throw ErrorImportacion(
                 ruta: "borrar",
-                mensaje: "No nombra nada que borrar. Usa «carpetas», «rutinas», «entrenosVacios» o «ejerciciosDuplicados»."
+                mensaje: "No nombra nada que borrar. Usa «carpetas», «rutinas», «planes», «entrenosVacios» o «ejerciciosDuplicados»."
             )
         }
 
