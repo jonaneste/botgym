@@ -56,7 +56,9 @@ class Figura:
         for p in malla_cuerpo.polygons:
             centro = sum((malla_cuerpo.vertices[i].co for i in p.vertices),
                          Vector()) / len(p.vertices)
-            if not (abajo <= centro.z <= arriba):
+            # Las manos cuelgan justo a la altura del pantalón: sin mirar
+            # también la distancia al eje, salían pintadas de tela.
+            if not (abajo <= centro.z <= arriba) or abs(centro.x) > 0.22:
                 continue
             p.material_index = 1
             es_cinturilla = centro.z > arriba - 0.035
