@@ -604,10 +604,257 @@ class GemeloDePie:
         return []
 
 
+# ------------------------------------------------------------------- prensa
+class Prensa:
+    clave = "prensa"
+    nombre = "Prensa"
+    camara = ((2.5, -2.3, 1.35), (0, -0.25, 0.70), 50)
+    centro_luz = (0, -0.2, 0.8)
+    centro_icono = (0, -0.25, 0.72)
+
+    ALTO = 0.45
+
+    def montar(self, f):
+        _, self.plataforma = equipo.prensa(alto_asiento=self.ALTO, pos=(0, 0.1, 0))
+        f.orientar(rot=(-18, 0, 0), cadera_en=(0, 0.10, self.ALTO + 0.08))
+        f.agarre("L", 0.7); f.agarre("R", 0.7)
+
+    def pose(self, f, t):
+        """t = 0 con las rodillas dobladas, t = 1 con las piernas estiradas."""
+        s = suave(t)
+        avance = -0.52 - 0.40 * s
+        altura = 0.70
+        for lado, signo in (("L", 1), ("R", -1)):
+            f.mover(f"pie.{lado}", (signo * 0.17, avance, altura))
+            f.girar_objetivo(f"pie.{lado}", (74, 0, 0))
+            f.mover(f"rodilla.{lado}", (signo * 0.9, -0.9, 1.9))
+            # Las manos agarran los laterales del asiento.
+            f.mover(f"mano.{lado}", (signo * 0.30, 0.16, self.ALTO + 0.06))
+            f.girar_objetivo(f"mano.{lado}", (0, 0, 0))
+            f.mover(f"codo.{lado}", (signo * 1.1, 0.9, 0.5))
+        # La plataforma acompaña a los pies (la prensa es la que se mueve).
+        self.plataforma.location = (0, avance - 0.1 - 0.06, altura - 0.21)
+        return []
+
+
+# ------------------------------------------------------------- curl femoral
+class CurlFemoral:
+    clave = "curl-femoral"
+    nombre = "Curl femoral"
+    camara = ((2.5, -1.6, 1.35), (0, 0.30, 0.70), 48)
+    centro_luz = (0, 0.3, 0.8)
+    centro_icono = (0, 0.30, 0.72)
+
+    ALTO = 0.60
+
+    def montar(self, f):
+        equipo.banco_femoral(alto=self.ALTO, pos=(0, 0.15, 0))
+        self.rodillo = equipo.rodillo()
+        f.orientar(rot=(88, 0, 0), cadera_en=(0, 0.44, self.ALTO + 0.10))
+        f.agarre("L", 0.9); f.agarre("R", 0.9)
+
+    def pose(self, f, t):
+        """Tumbado boca abajo: los talones suben hacia el culo."""
+        s = suave(t)
+        # La cabeza queda hacia -Y, así que las piernas salen hacia +Y: el
+        # tobillo sube describiendo un arco alrededor de la rodilla.
+        angulo = math.radians(6 + 82 * s)
+        rodilla_y, rodilla_z = 0.86, self.ALTO + 0.08
+        largo = 0.44
+        pie_y = rodilla_y + largo * math.cos(angulo)
+        pie_z = rodilla_z + largo * math.sin(angulo)
+        for lado, signo in (("L", 1), ("R", -1)):
+            f.mover(f"pie.{lado}", (signo * 0.13, pie_y, pie_z))
+            f.girar_objetivo(f"pie.{lado}", (-20 - 40 * s, 0, 0))
+            f.mover(f"rodilla.{lado}", (signo * 0.3, 1.4, rodilla_z - 0.9))
+            # Las manos agarran los asideros de delante de la camilla.
+            f.mover(f"mano.{lado}", (signo * 0.26, -0.62, self.ALTO - 0.06))
+            f.girar_objetivo(f"mano.{lado}", (0, 0, 0))
+            f.mover(f"codo.{lado}", (signo * 0.9, -0.5, self.ALTO + 0.6))
+        self.rodillo.location = (0, pie_y + 0.05, pie_z - 0.02)
+        return [self.rodillo]
+
+
+# -------------------------------------------------- extensión de cuádriceps
+class ExtensionCuadriceps:
+    clave = "extension-cuadriceps"
+    nombre = "Extensión de cuádriceps"
+    camara = ((2.4, -2.1, 1.40), (0, -0.15, 0.75), 50)
+    centro_luz = (0, -0.1, 0.9)
+    centro_icono = (0, -0.15, 0.80)
+
+    ALTO = 0.52
+
+    def montar(self, f):
+        equipo.maquina_pecho(alto_asiento=self.ALTO, pos=(0, 0.12, 0))
+        self.rodillo = equipo.rodillo()
+        f.agarre("L", 0.8); f.agarre("R", 0.8)
+
+    def pose(self, f, t):
+        """Sentado: la pierna pasa de colgar a quedarse recta."""
+        s = suave(t)
+        f.cadera((0, 0.08, -(0.99 - self.ALTO - 0.06)))
+        f.girar_mundo("spine05", (-6, 0, 0))
+        # La espinilla pasa de colgar (0°) a quedarse horizontal (90°).
+        angulo = math.radians(88 * s)
+        rodilla_y, rodilla_z = -0.26, self.ALTO + 0.02
+        largo = 0.45
+        pie_y = rodilla_y - largo * math.sin(angulo)
+        pie_z = rodilla_z - largo * math.cos(angulo)
+        for lado, signo in (("L", 1), ("R", -1)):
+            f.mover(f"pie.{lado}", (signo * 0.14, pie_y, pie_z))
+            f.girar_objetivo(f"pie.{lado}", (20 - 50 * s, 0, 0))
+            f.mover(f"rodilla.{lado}", (signo * 0.4, -1.6, 0.9))
+            f.mover(f"mano.{lado}", (signo * 0.28, 0.14, self.ALTO + 0.08))
+            f.girar_objetivo(f"mano.{lado}", (0, 0, 0))
+            f.mover(f"codo.{lado}", (signo * 1.0, 0.9, 0.6))
+        self.rodillo.location = (0, pie_y - 0.03, pie_z + 0.04)
+        return [self.rodillo]
+
+
+# --------------------------------------------------------- máquina de pecho
+class MaquinaPecho:
+    clave = "maquina-de-pecho"
+    nombre = "Máquina de pecho"
+    camara = ((2.4, -2.2, 1.55), (0, 0.0, 1.0), 50)
+    centro_luz = (0, 0, 1.1)
+    centro_icono = (0, 0.0, 1.05)
+
+    ALTO = 0.50
+
+    def montar(self, f):
+        equipo.maquina_pecho(alto_asiento=self.ALTO, pos=(0, 0.12, 0))
+        self.agarres = {lado: equipo.agarre_maquina(f"Agarre{lado}") for lado in "LR"}
+        f.agarre("L", 1.0); f.agarre("R", 1.0)
+
+    def pose(self, f, t):
+        s = suave(t)
+        f.mover("pie.L", (0.22, -0.46, 0.097)); f.mover("pie.R", (-0.22, -0.46, 0.097))
+        f.mover("rodilla.L", (0.45, -1.4, 0.6)); f.mover("rodilla.R", (-0.45, -1.4, 0.6))
+        f.cadera((0, 0.06, -(0.99 - self.ALTO - 0.06)))
+        f.girar_mundo("spine05", (-4, 0, 0))
+        avance = -0.12 - 0.42 * s
+        ancho = 0.42 - 0.12 * s
+        altura = 1.06
+        for lado, signo in (("L", 1), ("R", -1)):
+            f.mover(f"codo.{lado}", (signo * 1.3, 0.5 + 0.4 * s, 0.75))
+            f.mover(f"mano.{lado}", (signo * ancho, avance, altura))
+            f.girar_objetivo(f"mano.{lado}", (0, 0, 0))
+            self.agarres[lado].location = (signo * ancho, avance, altura)
+        return list(self.agarres.values())
+
+
+# ----------------------------------------------------------------- hip thrust
+class HipThrust:
+    clave = "hip-thrust"
+    nombre = "Hip thrust"
+    camara = ((2.5, -2.0, 1.25), (0, -0.1, 0.55), 50)
+    centro_luz = (0, 0, 0.7)
+    centro_icono = (0, -0.1, 0.58)
+
+    # Medido con la pose puesta: los hombros quedan a ~0.65, así que el banco
+    # va más alto que uno normal para que la espalda apoye de verdad.
+    ALTO_BANCO = 0.56
+
+    def montar(self, f):
+        equipo.banco(largo=1.15, alto=self.ALTO_BANCO, ancho=0.34, pos=(0, 0.63, 0))
+        self.barra = equipo.barra()
+        f.agarre("L", 0.9); f.agarre("R", 0.9)
+
+    def pose(self, f, t):
+        """De cadera en el suelo a cadera arriba, con la espalda en el banco."""
+        s = suave(t)
+        # El tronco gira sobre el banco mientras la cadera sube.
+        f.orientar(rot=(-44 - 36 * s, 0, 0),
+                   cadera_en=(0, -0.26, 0.26 + 0.22 * s))
+        f.mover("pie.L", (0.22, -0.72, 0.097)); f.mover("pie.R", (-0.22, -0.72, 0.097))
+        f.girar_objetivo("pie.L", (0, 0, 0)); f.girar_objetivo("pie.R", (0, 0, 0))
+        f.mover("rodilla.L", (0.5, -1.5, 1.2)); f.mover("rodilla.R", (-0.5, -1.5, 1.2))
+        altura = 0.34 + 0.24 * s
+        self.barra.location = (0, -0.30, altura)
+        for lado, signo in (("L", 1), ("R", -1)):
+            f.mover(f"mano.{lado}", (signo * 0.30, -0.30, altura + 0.02))
+            f.girar_objetivo(f"mano.{lado}", (0, signo * -85, 0))
+            f.mover(f"codo.{lado}", (signo * 0.9, 0.2, 1.2))
+        return [self.barra]
+
+
+# ------------------------------------------------------------ rueda abdominal
+class RuedaAbdominal:
+    clave = "rueda-abdominal"
+    nombre = "Rueda abdominal"
+    camara = ((2.5, -1.9, 1.10), (0, -0.1, 0.45), 50)
+    centro_luz = (0, 0, 0.6)
+    centro_icono = (0, -0.1, 0.48)
+
+    def montar(self, f):
+        self.rueda = equipo.rueda_abdominal()
+        equipo.caja("Esterilla", (0.75, 1.9, 0.025), (0, -0.25, 0.012),
+                    mat=render.material_mate((0.05, 0.055, 0.07, 1.0), 0.8))
+        f.agarre("L", 1.0); f.agarre("R", 1.0)
+
+    def pose(self, f, t):
+        """De rodillas: la rueda se va hacia delante y el cuerpo se estira."""
+        s = suave(t)
+        # De rodillas, el cuerpo se inclina cada vez más al rodar hacia fuera.
+        f.orientar(rot=(68 + 18 * s, 0, 0), cadera_en=(0, 0.30, 0.50 - 0.05 * s))
+        f.mover("pie.L", (0.14, 0.62, 0.08)); f.mover("pie.R", (-0.14, 0.62, 0.08))
+        f.girar_objetivo("pie.L", (-55, 0, 0)); f.girar_objetivo("pie.R", (-55, 0, 0))
+        f.mover("rodilla.L", (0.3, 0.1, -1.2)); f.mover("rodilla.R", (-0.3, 0.1, -1.2))
+        avance = -0.20 - 0.42 * s
+        altura = 0.13
+        for lado, signo in (("L", 1), ("R", -1)):
+            f.mover(f"mano.{lado}", (signo * 0.19, avance, altura))
+            f.girar_objetivo(f"mano.{lado}", (0, 0, 0))
+            f.mover(f"codo.{lado}", (signo * 0.9, 0.2, 1.3))
+        # La rueda se coloca donde quedan las palmas resueltas por la IK: si
+        # pidiera la posición teórica, se iría sola cuando el brazo no llega.
+        izq, der = f.palma("L"), f.palma("R")
+        self.rueda.location = ((izq.x + der.x) / 2, (izq.y + der.y) / 2, 0.095)
+        return [self.rueda]
+
+
+# --------------------------------------------- extensión de tríceps en polea
+class ExtensionTriceps:
+    clave = "extension-triceps-polea"
+    nombre = "Extensión de tríceps en polea"
+    camara = ((2.3, -3.0, 1.60), (0, -0.15, 1.10), 46)
+    centro_luz = (0, 0, 1.15)
+    centro_icono = (0, 0.0, 1.10)
+
+    ALTO_TORRE = 2.3
+
+    def montar(self, f):
+        equipo.torre_poleas(alto=self.ALTO_TORRE, pos=(0, -0.82, 0))
+        self.cuerda = equipo.cuerda(largo=0.38)
+        self.cable = equipo.cable()
+        self.polea = Vector((0, -0.56, self.ALTO_TORRE - 0.08))
+        f.agarre("L", 1.0); f.agarre("R", 1.0)
+
+    def pose(self, f, t):
+        s = suave(t)
+        f.mover("pie.L", (0.17, 0.0, 0.097)); f.mover("pie.R", (-0.17, -0.10, 0.097))
+        f.mover("rodilla.L", (0.3, -1.2, 0.45)); f.mover("rodilla.R", (-0.3, -1.2, 0.45))
+        f.girar_mundo("spine05", (7, 0, 0))
+        f.cadera((0, 0.02, -0.02))
+        # Los codos no se mueven del costado; solo bajan las manos.
+        altura = 1.16 - 0.36 * s
+        avance = -0.26 - 0.04 * s
+        self.cuerda.location = (0, avance, altura + 0.20)
+        equipo.tensar(self.cable, self.polea, (0, avance, altura + 0.20))
+        for lado, signo in (("L", 1), ("R", -1)):
+            f.mover(f"codo.{lado}", (signo * 0.62, 0.7, 0.85))
+            f.mover(f"mano.{lado}", (signo * (0.11 + 0.04 * s), avance, altura))
+            f.girar_objetivo(f"mano.{lado}", (0, 0, 0))
+        return [self.cuerda]
+
+
 TODOS = {c.clave: c for c in (
     Sentadilla, PressBanca, PressMilitar,
     RemoConBarra, PesoMuertoRumano, ElevacionesLaterales, Plancha,
     JalonAlPecho, FacePull, PallofPress, PressInclinado,
     CurlConBarra, CurlMartillo, Pajaros, PesoMuerto,
     Dominadas, RemoEnPolea, GemeloDePie,
+    Prensa, CurlFemoral, ExtensionCuadriceps, MaquinaPecho,
+    HipThrust, RuedaAbdominal, ExtensionTriceps,
 )}

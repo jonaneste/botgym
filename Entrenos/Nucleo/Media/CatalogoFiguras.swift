@@ -42,6 +42,13 @@ public enum CatalogoFiguras {
         "Dominadas agarre neutro (o jalón)": "dominadas-neutro",
         "Remo en polea sentado": "remo-en-polea-sentado",
         "Gemelo de pie": "gemelo-de-pie",
+        "Prensa": "prensa",
+        "Curl femoral": "curl-femoral",
+        "Extensión de cuádriceps": "extension-cuadriceps",
+        "Máquina de pecho": "maquina-de-pecho",
+        "Hip thrust": "hip-thrust",
+        "Rueda abdominal": "rueda-abdominal",
+        "Extensión de tríceps en polea": "extension-triceps-polea",
     ]
 
     /// `nil` si ese ejercicio todavía no tiene figura.

@@ -289,3 +289,106 @@ def plataforma_gemelo(alto=0.16, pos=(0, 0, 0)):
         p.parent = vacio
     vacio.location = pos
     return vacio
+
+
+def prensa(alto_asiento=0.45, pos=(0, 0, 0)):
+    """Prensa sentada: asiento con respaldo y plataforma delante."""
+    tapiz = render.material_mate((0.045, 0.05, 0.06, 1.0), 0.65)
+    acero = render.material_metal((0.28, 0.3, 0.34, 1.0), 0.4)
+    vacio = bpy.data.objects.new("Prensa", None)
+    bpy.context.collection.objects.link(vacio)
+    respaldo = caja("respaldo", (0.42, 0.62, 0.10), (0, 0.30, alto_asiento + 0.30), mat=tapiz)
+    respaldo.rotation_euler = (math.radians(74), 0, 0)
+    piezas = [
+        caja("asiento", (0.42, 0.52, 0.10), (0, 0.02, alto_asiento - 0.05), mat=tapiz),
+        respaldo,
+        caja("chasis", (0.22, 1.9, 0.12), (0, -0.55, 0.12), mat=acero),
+        caja("plataforma", (0.46, 0.08, 0.40), (0, -1.08, 0.50), mat=acero),
+        caja("pataAsiento", (0.3, 0.12, alto_asiento - 0.1),
+             (0, 0.12, (alto_asiento - 0.1) / 2), mat=acero),
+    ]
+    for p in piezas:
+        p.parent = vacio
+    vacio.location = pos
+    # La plataforma se devuelve aparte porque en la prensa se mueve con los
+    # pies: dejarla quieta deja las piernas empujando el aire.
+    return vacio, piezas[3]
+
+
+def banco_femoral(alto=0.58, pos=(0, 0, 0)):
+    """Banco del curl femoral tumbado, con el rodillo de los tobillos."""
+    tapiz = render.material_mate((0.045, 0.05, 0.06, 1.0), 0.65)
+    acero = render.material_metal((0.28, 0.3, 0.34, 1.0), 0.4)
+    vacio = bpy.data.objects.new("BancoFemoral", None)
+    bpy.context.collection.objects.link(vacio)
+    piezas = [
+        caja("camilla", (0.40, 1.25, 0.11), (0, 0.15, alto - 0.055), mat=tapiz),
+        caja("pata", (0.3, 0.1, alto - 0.11), (0, 0.5, (alto - 0.11) / 2), mat=acero),
+        caja("pata2", (0.3, 0.1, alto - 0.11), (0, -0.3, (alto - 0.11) / 2), mat=acero),
+        caja("brazo", (0.07, 0.07, 0.42), (0, -0.52, alto - 0.18), mat=acero),
+    ]
+    for p in piezas:
+        p.parent = vacio
+    vacio.location = pos
+    return vacio
+
+
+def rodillo(nombre="Rodillo", largo=0.34, radio=0.065):
+    tapiz = render.material_mate((0.05, 0.055, 0.07, 1.0), 0.7)
+    acero = render.material_metal((0.3, 0.32, 0.36, 1.0), 0.4)
+    vacio = bpy.data.objects.new(nombre, None)
+    bpy.context.collection.objects.link(vacio)
+    piezas = [cilindro("eje", 0.018, largo + 0.12, (0, 0, 0), mat=acero, vertices=16)]
+    for signo in (1, -1):
+        piezas.append(cilindro("almohadilla", radio, largo / 2 - 0.02,
+                               (signo * (largo / 4 + 0.03), 0, 0), mat=tapiz, vertices=20))
+    for p in piezas:
+        p.parent = vacio
+    return vacio
+
+
+def maquina_pecho(alto_asiento=0.50, pos=(0, 0, 0)):
+    """Máquina de pecho: asiento, respaldo y dos brazos con agarres."""
+    tapiz = render.material_mate((0.045, 0.05, 0.06, 1.0), 0.65)
+    acero = render.material_metal((0.28, 0.3, 0.34, 1.0), 0.4)
+    vacio = bpy.data.objects.new("MaquinaPecho", None)
+    bpy.context.collection.objects.link(vacio)
+    piezas = [
+        caja("asiento", (0.42, 0.46, 0.10), (0, 0.0, alto_asiento - 0.05), mat=tapiz),
+        caja("respaldo", (0.42, 0.12, 0.72), (0, 0.26, alto_asiento + 0.36), mat=tapiz),
+        caja("columna", (0.16, 0.16, 1.5), (0, 0.42, 0.75), mat=acero),
+        caja("base", (0.5, 1.4, 0.08), (0, 0.1, 0.04), mat=acero),
+    ]
+    for p in piezas:
+        p.parent = vacio
+    vacio.location = pos
+    return vacio
+
+
+def agarre_maquina(nombre):
+    """Agarre vertical de máquina, con su brazo."""
+    goma = render.material_mate(GOMA, 0.65)
+    acero = render.material_metal((0.3, 0.32, 0.36, 1.0), 0.4)
+    vacio = bpy.data.objects.new(nombre, None)
+    bpy.context.collection.objects.link(vacio)
+    piezas = [
+        cilindro("puno", 0.021, 0.22, (0, 0, 0), eje="Z", mat=goma, vertices=16),
+        caja("brazo", (0.05, 0.22, 0.05), (0, 0.13, -0.02), mat=acero),
+    ]
+    for p in piezas:
+        p.parent = vacio
+    return vacio
+
+
+def rueda_abdominal():
+    goma = render.material_mate(GOMA, 0.7)
+    acero = render.material_metal((0.4, 0.42, 0.46, 1.0), 0.3)
+    vacio = bpy.data.objects.new("Rueda", None)
+    bpy.context.collection.objects.link(vacio)
+    piezas = [
+        cilindro("rueda", 0.095, 0.07, (0, 0, 0), eje="X", mat=goma, vertices=32),
+        cilindro("eje", 0.016, 0.44, (0, 0, 0), mat=acero, vertices=16),
+    ]
+    for p in piezas:
+        p.parent = vacio
+    return vacio

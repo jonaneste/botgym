@@ -9,6 +9,12 @@ final class CatalogoFigurasTests: XCTestCase {
                        CatalogoFiguras.clave(de: "Jalón al pecho"))
     }
 
+    func testMaquinasDelPlan105() {
+        XCTAssertEqual(CatalogoFiguras.clave(de: "Hip thrust"), "hip-thrust")
+        XCTAssertEqual(CatalogoFiguras.clave(de: "EXTENSION DE CUADRICEPS"),
+                       "extension-cuadriceps")
+    }
+
     func testCasaSinTildesNiMayusculas() {
         XCTAssertEqual(CatalogoFiguras.clave(de: "SENTADILLA A CAJON (O PRENSA)"), "sentadilla")
         XCTAssertEqual(CatalogoFiguras.clave(de: "Press militar con mancuernas"),
@@ -17,7 +23,9 @@ final class CatalogoFigurasTests: XCTestCase {
 
     func testSinFiguraDevuelveNil() {
         XCTAssertNil(CatalogoFiguras.clave(de: "Curl araña"))
-        XCTAssertNil(CatalogoFiguras.clave(de: "Hip thrust"))
+        // El isométrico no comparte figura con la extensión de cuádriceps:
+        // el gesto es quedarse quieto, no estirar la pierna.
+        XCTAssertNil(CatalogoFiguras.clave(de: "Isométrico extensión de cuádriceps a 60°"))
     }
 
     /// Un nombre que no exista en la biblioteca deja al ejercicio sin figura

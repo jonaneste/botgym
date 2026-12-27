@@ -35,6 +35,10 @@ class Figura:
         self._montar_ik()
         self.reposo = {k: v.rotation_euler.copy() for k, v in self.objetivos.items()}
         self.inicio = {k: v.location.copy() for k, v in self.objetivos.items()}
+        # Copia intacta de la postura de reposo: `orientar` parte siempre de
+        # aquí, así se puede llamar en cada fotograma sin que se acumule.
+        self.reposo_base = dict(self.reposo)
+        self.inicio_base = dict(self.inicio)
 
     # ----- ropa -------------------------------------------------------
     def _pintar_pantalon(self):
@@ -306,7 +310,8 @@ class Figura:
 
         Se usa para tumbar la figura en un banco: el rig trabaja en el mundo,
         así que los objetivos tienen que girar con ella o las manos y los pies
-        se quedarían mirando hacia donde estaban."""
+        se quedarían mirando hacia donde estaban. Parte siempre del reposo, de
+        modo que se puede llamar en cada fotograma."""
         m = Euler([math.radians(a) for a in rot]).to_matrix().to_4x4()
         if cadera_en is not None:
             # Colocar por los pies no sirve en cuanto la figura se tumba o se
@@ -317,8 +322,9 @@ class Figura:
             m.translation = Vector(pos)
         self.arm.matrix_world = m
         for nombre, obj in self.objetivos.items():
-            obj.location = m @ self.inicio[nombre]
-            self.reposo[nombre] = (m.to_3x3() @ self.reposo[nombre].to_matrix()).to_euler()
+            obj.location = m @ self.inicio_base[nombre]
+            self.reposo[nombre] = (
+                m.to_3x3() @ self.reposo_base[nombre].to_matrix()).to_euler()
             obj.rotation_euler = self.reposo[nombre]
         self.inicio = {k: v.location.copy() for k, v in self.objetivos.items()}
 
