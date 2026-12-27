@@ -44,9 +44,11 @@ Entrenos/
   Vistas/                SwiftUI, una carpeta por pestaña
   Servicios/             HealthKit, notificaciones, exportación
   DatosIniciales/        Semilla: ejercicios y la rutina de 5 días
+  Recursos/Figuras3D/    Vídeos e iconos 3D de los ejercicios
 Tests/                   Tests unitarios del núcleo
 mcp/                     Servidor MCP para que Claude lea tus datos
 Herramientas/            Verificación e instalación en el dispositivo
+Herramientas/figuras-3d/ Generador en Blender de las figuras 3D
 CLAUDE.md                Decisiones del proyecto y trampas conocidas
 docs/                    Instalación y esquemas JSON (rutinas y plan)
 ```
