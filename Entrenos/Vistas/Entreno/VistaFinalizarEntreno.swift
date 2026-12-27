@@ -137,10 +137,12 @@ struct VistaFinalizarEntreno: View {
                         // dijese «Guardar» para luego no dejar nada en el
                         // historial se leería como que se ha perdido.
                         Text(entreno.sinNadaRegistrado ? "Descartar entreno" : "Guardar entreno")
-                            .fontWeight(.semibold)
-                            .frame(maxWidth: .infinity, minHeight: 40)
                     }
-                    .buttonStyle(.borderedProminent)
+                    // El color dice lo mismo que el texto: rojo cuando lo que
+                    // va a pasar es que el entreno no se guarde.
+                    .buttonStyle(BotonPrincipal(
+                        color: entreno.sinNadaRegistrado ? Paleta.insuficiente : Paleta.acento
+                    ))
                 } footer: {
                     if entreno.sinNadaRegistrado {
                         Text("No hay ninguna serie con repeticiones anotadas, así que no se guarda en el historial.")

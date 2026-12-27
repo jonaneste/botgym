@@ -519,7 +519,10 @@ final class ControladorEntreno {
         entreno.molestiaHombro = molestiaHombro
         entreno.molestiaRodilla = molestiaRodilla
         entreno.notas = notas
-        entreno.fechaFin = Date()
+        // No `Date()` a secas: un entreno que se quedó abierto desde hace
+        // semanas entraría en el historial con esa duración y desplazaría la
+        // media para siempre. Ver `EntrenoAbierto`.
+        entreno.fechaFin = EntrenoAbierto.fechaFinAlCerrar(inicio: entreno.fechaInicio)
         entreno.estado = .finalizado
         entreno.descansoHasta = nil
         entreno.descansoDuracion = nil

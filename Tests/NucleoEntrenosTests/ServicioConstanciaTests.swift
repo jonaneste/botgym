@@ -155,3 +155,55 @@ final class ServicioConstanciaTests: XCTestCase {
         XCTAssertEqual(ServicioConstancia.racha([]), 0)
     }
 }
+
+/// Semanas anteriores al primer entreno.
+final class ConstanciaSinDatosTests: XCTestCase {
+    private let calendario = CalendarioEntrenos.es
+
+    private func fecha(_ dia: Int) -> Date {
+        calendario.date(from: DateComponents(year: 2026, month: 10, day: dia))!
+    }
+
+    func testSinNingunEntrenoTodasLasSemanasSonSinDatos() {
+        let semanas = ServicioConstancia.ultimasSemanas(
+            [], semanas: 8, hasta: fecha(20), calendario: calendario
+        )
+        XCTAssertEqual(semanas.count, 8)
+        XCTAssertTrue(semanas.allSatisfy(\.sinDatos))
+        XCTAssertTrue(semanas.allSatisfy { !$0.incumplida })
+    }
+
+    func testLaSemanaDelPrimerEntrenoYaCuenta() {
+        let semanas = ServicioConstancia.ultimasSemanas(
+            [fecha(6)], semanas: 4, suelo: 2, hasta: fecha(20), calendario: calendario
+        )
+        let delPrimero = semanas.first { $0.inicioSemana <= fecha(6) && $0.sesiones == 1 }
+        XCTAssertNotNil(delPrimero)
+        XCTAssertFalse(delPrimero!.sinDatos)
+        // Una sola sesión con suelo de dos: esa sí está incumplida.
+        XCTAssertTrue(delPrimero!.incumplida)
+    }
+
+    /// Una semana vacía **entre** dos entrenadas sí se falló: `sinDatos` mira
+    /// el primer entreno de la historia, no el de la ventana.
+    func testUnHuecoDespuesDeEmpezarSiEsUnFallo() {
+        let semanas = ServicioConstancia.ultimasSemanas(
+            [fecha(1), fecha(2), fecha(15), fecha(16)],
+            semanas: 4, suelo: 2, hasta: fecha(20), calendario: calendario
+        )
+        // La semana en curso queda fuera: está vacía, pero todavía puede
+        // cumplirse, y por eso no se pinta como fallo.
+        let vacias = semanas.filter { $0.sesiones == 0 && !$0.enCurso }
+        XCTAssertFalse(vacias.isEmpty)
+        XCTAssertTrue(vacias.allSatisfy { !$0.sinDatos && $0.incumplida })
+    }
+
+    func testLaRachaNoSeRompeAlLlegarAlPrincipioDeLaHistoria() {
+        // Dos semanas cumplidas seguidas, y antes nada de nada.
+        let semanas = ServicioConstancia.ultimasSemanas(
+            [fecha(5), fecha(6), fecha(12), fecha(13)],
+            semanas: 8, suelo: 2, hasta: fecha(20), calendario: calendario
+        )
+        XCTAssertEqual(ServicioConstancia.racha(semanas), 2)
+    }
+}

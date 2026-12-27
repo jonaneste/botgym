@@ -54,6 +54,10 @@ struct TarjetaConstancia: View {
                 Circle().fill(Paleta.logrado)
             } else if semana.enCurso {
                 Circle().strokeBorder(Paleta.acento, lineWidth: 2)
+            } else if semana.sinDatos {
+                // Antes del primer entreno no hay nada que incumplir. En rojo,
+                // la tira salía llena de fallos el día de instalar la app.
+                Circle().strokeBorder(Color.secondary.opacity(0.35), lineWidth: 2)
             } else {
                 Circle().strokeBorder(Paleta.insuficiente, lineWidth: 2)
             }
@@ -65,12 +69,17 @@ struct TarjetaConstancia: View {
         guard let semana else { return .primary }
         if semana.cumplida { return Paleta.logrado }
         // En curso y todavía corta no es un fallo: es que es martes.
-        return semana.enCurso ? Paleta.acento : Paleta.insuficiente
+        if semana.enCurso { return Paleta.acento }
+        return semana.sinDatos ? .secondary : Paleta.insuficiente
     }
 
     private var resumenParaVoiceOver: String {
-        let cumplidas = semanas.filter(\.cumplida).count
-        return "\(cumplidas) de \(semanas.count) cumplidas, racha de \(Formato.cuenta(racha, "semana", "semanas"))"
+        // Se cuenta sobre las semanas que de verdad se podían cumplir: «0 de
+        // 8» el primer día sería contar como fallos semanas sin app.
+        let contables = semanas.filter { !$0.sinDatos }
+        guard !contables.isEmpty else { return "Aún no hay semanas que contar" }
+        let cumplidas = contables.filter(\.cumplida).count
+        return "\(cumplidas) de \(contables.count) cumplidas, racha de \(Formato.cuenta(racha, "semana", "semanas"))"
     }
 }
 

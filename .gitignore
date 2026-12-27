@@ -40,3 +40,7 @@ credenciales.json
 *.p12
 *.mobileprovision
 .env
+
+# Carpeta de compilación para verificar sin Xcode.
+.verif/
+.build-sim/

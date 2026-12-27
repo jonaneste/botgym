@@ -95,3 +95,28 @@ public enum RegionCorporal: String, Codable, CaseIterable, Sendable {
         }
     }
 }
+
+extension RegionCorporal {
+    /// La región que más series se lleva, para dar color a una rutina.
+    ///
+    /// El empate se rompe por el orden de `allCases` y no por el del
+    /// diccionario: Swift aleatoriza el recorrido de un `Dictionary` en cada
+    /// instancia, así que un `max(by:)` a pelo pintaba la misma rutina de un
+    /// color en la tarjeta de «hoy toca» y de otro en la lista de abajo, y lo
+    /// cambiaba al reabrir la app.
+    ///
+    /// `sinClasificar` queda fuera porque no es una región, es lo que falta
+    /// por clasificar: si diese color, una rutina recién importada se teñiría
+    /// de algo que nadie ha decidido.
+    public static func dominante(porSeries series: [RegionCorporal: Int]) -> RegionCorporal? {
+        let candidatas = series.filter { $0.key != .sinClasificar && $0.value > 0 }
+        guard !candidatas.isEmpty else { return nil }
+        return candidatas.sorted {
+            $0.value != $1.value ? $0.value > $1.value : orden($0.key) < orden($1.key)
+        }.first?.key
+    }
+
+    private static func orden(_ region: RegionCorporal) -> Int {
+        allCases.firstIndex(of: region) ?? allCases.count
+    }
+}

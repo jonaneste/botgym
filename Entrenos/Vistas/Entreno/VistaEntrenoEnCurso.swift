@@ -85,8 +85,61 @@ struct VistaEntrenoEnCurso: View {
 
     // MARK: - Lista
 
+    /// Aviso de que este entreno se quedó abierto hace tiempo.
+    ///
+    /// No se cierra ni se descarta solo, porque un entreno a medias no se
+    /// puede perder: aquí solo se dice lo que pasa y se ponen a mano las dos
+    /// salidas. Lo que sí hace la app sola es dejar de contar el tiempo, que
+    /// es lo que enseñaba 1877:21:00 en el hueco de TIEMPO.
+    private var avisoAbandonado: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label {
+                Text("Este entreno se quedó abierto")
+                    .font(.subheadline.weight(.semibold))
+            } icon: {
+                Image(systemName: "clock.badge.exclamationmark")
+                    .foregroundStyle(Paleta.aviso)
+            }
+
+            Text("Lo empezaste el \(Formato.fechaLarga(entreno.fechaInicio)). El tiempo dejó de contar, así que al cerrarlo no entrará en tu historial con los días que lleva abierto.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 10) {
+                Button {
+                    mostrarFinalizar = true
+                } label: {
+                    Text("Cerrarlo")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                // `.borderedProminent` sale negro sobre claro en iOS 26, así
+                // que el botón que manda se tiñe a mano.
+                .buttonStyle(.bordered)
+                .tint(Paleta.acento)
+
+                Button {
+                    mostrarDescartar = true
+                } label: {
+                    Text("Descartarlo")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.bordered)
+                .tint(Paleta.insuficiente)
+            }
+        }
+        .tarjeta(relleno: 14)
+    }
+
     private var lista: some View {
         List {
+            if entreno.estaAbandonado {
+                avisoAbandonado
+                    .filaDesnuda(arriba: 4, abajo: 4)
+            }
+
             cabecera
                 .filaDesnuda(arriba: 4, abajo: 8)
 

@@ -83,9 +83,16 @@ final class Entreno {
 
     // MARK: - Derivados
 
-    /// Duración del entreno. Si sigue en curso, cuenta hasta ahora.
+    /// Duración del entreno. Si sigue en curso, cuenta hasta ahora, **con
+    /// tope**: un entreno que se quedó abierto no lleva corriendo dos meses,
+    /// y sin el tope la pantalla enseñaba 1877:21:00. Ver `EntrenoAbierto`.
     var duracion: TimeInterval {
-        (fechaFin ?? Date()).timeIntervalSince(fechaInicio)
+        EntrenoAbierto.duracionCreible(inicio: fechaInicio, fin: fechaFin)
+    }
+
+    /// `true` si lleva abierto más de lo que dura una sesión de verdad.
+    var estaAbandonado: Bool {
+        estaEnCurso && EntrenoAbierto.estaAbandonado(inicio: fechaInicio)
     }
 
     var duracionFinal: TimeInterval? {

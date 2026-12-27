@@ -11,6 +11,12 @@ struct VistaEntrenoInicio: View {
     @Query(sort: \DiaPlanificado.fecha) private var diasDePlan: [DiaPlanificado]
 
     @State private var ajustes: Ajustes?
+    /// Lo que toca, con su carpeta y su rutina. En estado y no calculado en el
+    /// cuerpo de la vista: mirarlo pide consultar el historial, y el cuerpo se
+    /// reevalúa en cada redibujado.
+    @State private var toque: ToqueDeRotacion?
+    @State private var carpetaActiva: String?
+    @State private var rutinaDelToque: Rutina?
 
     var body: some View {
         NavigationStack {
@@ -25,7 +31,11 @@ struct VistaEntrenoInicio: View {
         .onAppear {
             if ajustes == nil { ajustes = Ajustes.cargar(en: contexto) }
             controlador.reanudarSiProcede()
+            recalcularLoQueToca()
         }
+        // Al terminar un entreno, la rotación avanza: sin esto, la tarjeta
+        // seguía proponiendo el que acabas de hacer hasta cerrar la app.
+        .onChange(of: controlador.hayEntrenoActivo) { _, _ in recalcularLoQueToca() }
     }
 
     private var pantallaInicio: some View {
@@ -35,6 +45,10 @@ struct VistaEntrenoInicio: View {
                     .filaDesnuda(arriba: 8, abajo: 4)
             }
 
+            // El día del plan manda sobre la rotación cuando lo hay: si has
+            // cargado un calendario, lo que dice para hoy es más concreto que
+            // «la siguiente de la carpeta». La rotación es para cuando no hay
+            // calendario, que es casi siempre.
             if let hoy = diaDeHoy {
                 Section {
                     TarjetaHoy(dia: hoy, rutina: rutinaDelDia(hoy)) { rutina in
@@ -63,6 +77,18 @@ struct VistaEntrenoInicio: View {
                     }
                     .filaDesnuda(arriba: 0, abajo: 8)
                 }
+            } else if let toque, let rutina = rutinaDelToque {
+                Section {
+                    TarjetaLoQueToca(
+                        toque: toque,
+                        carpeta: carpetaActiva ?? "",
+                        rutina: rutina,
+                        color: colorDe(rutina)
+                    ) {
+                        controlador.empezar(desde: rutina)
+                    }
+                    .filaDesnuda(arriba: 8, abajo: 4)
+                }
             }
 
             // Secundario a propósito: empezar un entreno vacío es lo que se
@@ -73,10 +99,8 @@ struct VistaEntrenoInicio: View {
                     controlador.empezarVacio()
                 } label: {
                     Label("Entreno vacío", systemImage: "plus")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity, minHeight: 38)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.secundario)
                 .filaDesnuda(arriba: 6, abajo: 6)
             }
 
@@ -123,7 +147,7 @@ struct VistaEntrenoInicio: View {
             guard let ejercicio = elemento.ejercicio else { continue }
             porRegion[ejercicio.grupoPrincipal.region, default: 0] += elemento.seriesObjetivo
         }
-        guard let mayor = porRegion.max(by: { $0.value < $1.value })?.key else {
+        guard let mayor = RegionCorporal.dominante(porSeries: porRegion) else {
             return Paleta.acento
         }
         return Paleta.region(mayor)
@@ -133,6 +157,44 @@ struct VistaEntrenoInicio: View {
         guard let dia = diasDePlan.last(where: { $0.tipo == .competicion }) else { return nil }
         let faltan = ResumenPlan.diasHasta(dia.fecha)
         return faltan >= 0 ? faltan : nil
+    }
+
+    // MARK: - Lo que toca
+
+    /// Entrenos terminados recientes, como valores, para la rotación.
+    ///
+    /// Con límite: la rotación solo necesita el último de la carpeta, y traer
+    /// dos años de historial para mirar el último sería recorrer la base
+    /// entera en cada aparición de la pantalla. Treinta cubre de sobra varias
+    /// rotaciones completas, incluso alternando dos carpetas.
+    private func recalcularLoQueToca() {
+        let historial = RepositorioEntrenos(contexto: contexto)
+            .entrenosFinalizados(limite: 30)
+            .compactMap { entreno -> EntrenoEnRotacion? in
+                guard let nombre = entreno.nombreRutinaOrigen, !nombre.isEmpty else { return nil }
+                return EntrenoEnRotacion(nombreRutina: nombre, fecha: entreno.fechaInicio)
+            }
+
+        let activa = ServicioRotacion.carpetaActiva(
+            carpetas: carpetas.map {
+                (nombre: $0.nombre, rutinas: $0.rutinasOrdenadas.map(\.nombre))
+            },
+            historial: historial
+        )
+        carpetaActiva = activa
+
+        guard let activa, let carpeta = carpetas.first(where: { $0.nombre == activa }) else {
+            toque = nil
+            rutinaDelToque = nil
+            return
+        }
+
+        let siguiente = ServicioRotacion.siguiente(
+            rutinas: carpeta.rutinasOrdenadas.map(\.nombre),
+            historial: historial
+        )
+        toque = siguiente
+        rutinaDelToque = siguiente.flatMap { Rutina.buscar(nombre: $0.toca, en: rutinas) }
     }
 
     private var diaDeHoy: DiaPlanificado? {

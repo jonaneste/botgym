@@ -14,15 +14,35 @@ public struct SemanaDeConstancia: Equatable, Sendable, Identifiable {
     /// en curso. Una semana a medias que va por una sesión **no está
     /// incumplida**, y pintarla en rojo el lunes era un castigo por nada.
     public var enCurso: Bool
+    /// `true` si la semana es anterior al primer entreno que hay registrado.
+    ///
+    /// No es lo mismo no haber ido que no haber estado. Una semana anterior a
+    /// que existiese un solo entreno no se incumplió: no hay nada que contar.
+    /// Pintarlas en rojo llenaba la tira de fallos el día que se instala la
+    /// app, que es justo el día en que no se ha fallado nada todavía. Es la
+    /// misma regla que en el peso, donde una semana sin pesajes se omite en
+    /// vez de valer cero.
+    public var sinDatos: Bool
 
-    public init(inicioSemana: Date, sesiones: Int, suelo: Int, enCurso: Bool = false) {
+    public init(
+        inicioSemana: Date,
+        sesiones: Int,
+        suelo: Int,
+        enCurso: Bool = false,
+        sinDatos: Bool = false
+    ) {
         self.inicioSemana = inicioSemana
         self.sesiones = sesiones
         self.suelo = suelo
         self.enCurso = enCurso
+        self.sinDatos = sinDatos
     }
 
     public var cumplida: Bool { sesiones >= suelo }
+
+    /// La semana está incumplida y ya no puede arreglarse. Es lo único que
+    /// debería pintarse en rojo.
+    public var incumplida: Bool { !cumplida && !enCurso && !sinDatos }
 
     /// Sesiones que faltan para el suelo, nunca negativo.
     public var faltan: Int { max(0, suelo - sesiones) }
@@ -55,6 +75,9 @@ public enum ServicioConstancia {
         let sueloValido = max(0, suelo)
         let lunes = CalendarioEntrenos.ultimasSemanas(semanas, hasta: fecha, calendario: calendario)
         let semanaEnCurso = CalendarioEntrenos.inicioDeSemana(de: fecha, calendario: calendario)
+        // El primer entreno de la historia, no el primero de la ventana: una
+        // semana vacía entre dos entrenadas sí es una semana que se falló.
+        let primera = fechas.min()
 
         return lunes.map { inicio in
             let fin = calendario.date(byAdding: .weekOfYear, value: 1, to: inicio) ?? inicio
@@ -63,7 +86,8 @@ public enum ServicioConstancia {
                 inicioSemana: inicio,
                 sesiones: cuenta,
                 suelo: sueloValido,
-                enCurso: inicio == semanaEnCurso
+                enCurso: inicio == semanaEnCurso,
+                sinDatos: primera.map { $0 >= fin } ?? true
             )
         }
     }
@@ -75,7 +99,7 @@ public enum ServicioConstancia {
     /// parpadea no dice nada.
     public static func racha(_ semanas: [SemanaDeConstancia]) -> Int {
         var cuenta = 0
-        for semana in semanas.reversed() where !semana.enCurso {
+        for semana in semanas.reversed() where !semana.enCurso && !semana.sinDatos {
             guard semana.cumplida else { break }
             cuenta += 1
         }

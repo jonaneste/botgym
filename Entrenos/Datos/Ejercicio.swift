@@ -83,10 +83,10 @@ final class Ejercicio {
         Ejercicio.normalizar(nombre)
     }
 
+    /// La implementación está en el núcleo (`NombreNormalizado`), para que la
+    /// rotación de rutinas case los nombres exactamente igual que esto. Se
+    /// deja el nombre viejo porque lo llaman una docena de sitios.
     static func normalizar(_ texto: String) -> String {
-        texto
-            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "es_ES"))
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+        NombreNormalizado.de(texto)
     }
 }

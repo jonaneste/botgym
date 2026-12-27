@@ -40,6 +40,11 @@ struct VistaPeso: View {
         }
         .navigationTitle("Peso")
         .navigationBarTitleDisplayMode(.inline)
+        // El teclado decimal no trae tecla de retorno, y el campo de objetivo
+        // no tiene botón propio que lo cierre: sin esto se quedaba tapando
+        // media pantalla sin salida visible.
+        .conBotonHecho()
+        .scrollDismissesKeyboard(.interactively)
         .onAppear(perform: recargar)
     }
 
