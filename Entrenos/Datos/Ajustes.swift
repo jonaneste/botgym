@@ -67,7 +67,21 @@ final class Ajustes {
     var estimarCalorias: Bool = false
     /// Peso corporal en kg, para la fórmula MET. 0 = sin dato, y entonces no
     /// se estima.
+    ///
+    /// Es **una copia del último pesaje**, no la fuente: el historial vive en
+    /// `Pesaje`. Se mantiene porque la fórmula MET y el volcado ya la leían, y
+    /// porque un dato suelto es lo que esa fórmula necesita.
     var pesoCorporal: Double = 0
+
+    /// Peso al que se apunta, en kg. 0 = sin objetivo, y entonces la app no
+    /// habla de lo que falta ni de cuándo se llega: inventarse una meta sería
+    /// inventarse un dato de salud.
+    var objetivoPesoKg: Double = 0
+
+    /// Mínimo de sesiones por semana por debajo del cual la semana se da por
+    /// no cumplida. Dos es el suelo con el que un plan de varias semanas sigue
+    /// siendo un plan; 0 apaga el seguimiento.
+    var sesionesMinimasSemana: Int = ServicioConstancia.sueloPorDefecto
     /// MET del entrenamiento de fuerza. 4,5 es una sesión de hipertrofia
     /// normal con descansos.
     var metFuerza: Double = EstimadorEnergia.metPorDefecto

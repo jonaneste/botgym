@@ -423,6 +423,27 @@ const HERRAMIENTAS = [
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   },
   {
+    name: 'peso_corporal',
+    description:
+      'Los pesajes corporales con su media por semana, el ritmo de kilos por ' +
+      'semana y lo que falta para el objetivo. Se responde con medias semanales ' +
+      'y no con el pesaje de hoy a proposito: el peso de un dia se mueve mas de ' +
+      'un kilo por el agua y la sal, asi que comparar dos dias habla de la cena ' +
+      'y no de la grasa.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        semanas: {
+          type: 'integer',
+          description: 'Cuantas semanas devolver. Por defecto 12.',
+          minimum: 1,
+          maximum: 200,
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'plan',
     description:
       'El plan de entrenamiento cargado en la app: qué toca cada día hasta la ' +
@@ -676,6 +697,96 @@ const EJECUTORES = {
     return { pendientes: propuestas.length, propuestas }
   },
 
+  peso_corporal({ semanas = 12 } = {}) {
+    const datos = cargarDatos()
+    const pesajes = (datos.pesajes || []).filter((p) => p && p.kg > 0)
+    const objetivo = datos.ajustes?.objetivoPesoKg ?? null
+
+    if (pesajes.length === 0) {
+      return {
+        pesajes: 0,
+        objetivoKg: objetivo,
+        nota:
+          'No hay ningun pesaje. O no se ha anotado ninguno, o este entrenos.json ' +
+          'es de una version anterior a que la app los guardara: vuelve a volcarlo ' +
+          'desde Ajustes -> Datos -> Volcar ahora.',
+      }
+    }
+
+    // Medias por semana. Una semana sin pesajes NO sale: darla por cero haria
+    // parecer una bajada enorme que no ocurrio.
+    const porSemana = new Map()
+    for (const pesaje of pesajes) {
+      const clave = claveSemana(pesaje.fecha)
+      if (!porSemana.has(clave)) porSemana.set(clave, [])
+      porSemana.get(clave).push(pesaje.kg)
+    }
+
+    const todas = [...porSemana.entries()]
+      .map(([semana, kilos]) => ({
+        semana,
+        mediaKg: redondear(kilos.reduce((a, b) => a + b, 0) / kilos.length, 1),
+        pesajes: kilos.length,
+      }))
+      .sort((a, b) => (a.semana < b.semana ? -1 : 1))
+
+    const recortadas = todas.slice(-semanas)
+    const ultima = todas[todas.length - 1]
+    const anterior = todas[todas.length - 2]
+
+    // El ritmo se reparte entre las semanas que de verdad pasaron: con un hueco
+    // de tres semanas, la bajada entera no ocurrio en siete dias.
+    let cambioPorSemanaKg = null
+    if (ultima && anterior) {
+      const dias =
+        (new Date(ultima.semana) - new Date(anterior.semana)) / 86400000
+      const distancia = dias / 7
+      if (distancia > 0) {
+        cambioPorSemanaKg = redondear(
+          (ultima.mediaKg - anterior.mediaKg) / distancia,
+          2
+        )
+      }
+    }
+
+    let faltanKg = null
+    let semanasAlObjetivo = null
+    if (objetivo > 0 && ultima) {
+      faltanKg = redondear(ultima.mediaKg - objetivo, 1)
+      // Solo cuando el ritmo acerca de verdad al objetivo. Con el peso subiendo
+      // y kilos de sobra, una cuenta de semanas seria negativa y no diria nada.
+      if (
+        cambioPorSemanaKg &&
+        faltanKg !== 0 &&
+        faltanKg > 0 === cambioPorSemanaKg < 0
+      ) {
+        semanasAlObjetivo = redondear(Math.abs(faltanKg / cambioPorSemanaKg), 1)
+      }
+    }
+
+    const claveDeHoy = claveSemana(new Date())
+
+    return {
+      pesajes: pesajes.length,
+      objetivoKg: objetivo,
+      // La ultima semana que tiene pesajes, que no tiene por que ser esta:
+      // puede llevar dos semanas sin pesarse.
+      ultimaSemanaConPesajes: ultima ?? null,
+      // Solo si esa ultima semana ES la de hoy. Llamar «actual» a la media de
+      // hace tres semanas haria creer que el dato esta fresco cuando no lo
+      // esta, y sobre eso se aconseja.
+      mediaSemanaActualKg:
+        ultima && ultima.semana === claveDeHoy ? ultima.mediaKg : null,
+      cambioPorSemanaKg,
+      faltanKg,
+      semanasAlObjetivo,
+      semanas: recortadas,
+      ultimos: pesajes
+        .slice(-10)
+        .map((p) => ({ fecha: fechaLocalISO(new Date(p.fecha)), kg: p.kg })),
+    }
+  },
+
   ajustes() {
     const datos = cargarDatos()
     const a = datos.ajustes
@@ -701,6 +812,8 @@ const EJECUTORES = {
       rirPorDefecto: { min: a.rirPorDefectoMin, max: a.rirPorDefectoMax },
       descansoPorDefectoSegundos: a.descansoPorDefectoSegundos,
       pesoCorporalKg: a.pesoCorporal ?? null,
+      objetivoPesoKg: a.objetivoPesoKg ?? null,
+      sesionesMinimasSemana: a.sesionesMinimasSemana ?? null,
     }
   },
 

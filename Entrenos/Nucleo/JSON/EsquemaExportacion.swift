@@ -26,6 +26,11 @@ public struct ExportacionCompleta: Codable, Equatable, Sendable {
     /// que quien aconseja sepa contra qué se compara la semana: «te faltan
     /// dos entrenos y la tirada larga» no se puede decir sin el plan.
     public var plan: [DiaPlanExportado]
+    /// Los pesajes corporales, del más antiguo al más reciente. Van aquí y no
+    /// solo como `ajustes.pesoCorporal` porque un número suelto no tiene
+    /// tendencia: con un plan de bajar de peso, lo que hay que poder leer es
+    /// hacia dónde va y a qué ritmo.
+    public var pesajes: [PesajeExportado]
 
     public init(
         version: Int = ExportacionCompleta.versionActual,
@@ -36,7 +41,8 @@ public struct ExportacionCompleta: Codable, Equatable, Sendable {
         entrenos: [EntrenoExportado],
         carreras: [CarreraExportada] = [],
         ajustes: AjustesExportados? = nil,
-        plan: [DiaPlanExportado] = []
+        plan: [DiaPlanExportado] = [],
+        pesajes: [PesajeExportado] = []
     ) {
         self.version = version
         self.generado = generado
@@ -47,6 +53,7 @@ public struct ExportacionCompleta: Codable, Equatable, Sendable {
         self.carreras = carreras
         self.ajustes = ajustes
         self.plan = plan
+        self.pesajes = pesajes
     }
 
     public static let versionActual = 1
@@ -54,7 +61,7 @@ public struct ExportacionCompleta: Codable, Equatable, Sendable {
     /// Las carreras se añadieron después, así que un archivo de la versión 1
     /// sin ellas sigue siendo válido.
     enum CodingKeys: String, CodingKey {
-        case version, generado, app, ejercicios, carpetas, entrenos, carreras, ajustes, plan
+        case version, generado, app, ejercicios, carpetas, entrenos, carreras, ajustes, plan, pesajes
     }
 
     public init(from decodificador: Decoder) throws {
@@ -68,6 +75,22 @@ public struct ExportacionCompleta: Codable, Equatable, Sendable {
         carreras = try contenedor.decodeIfPresent([CarreraExportada].self, forKey: .carreras) ?? []
         ajustes = try contenedor.decodeIfPresent(AjustesExportados.self, forKey: .ajustes)
         plan = try contenedor.decodeIfPresent([DiaPlanExportado].self, forKey: .plan) ?? []
+        pesajes = try contenedor.decodeIfPresent([PesajeExportado].self, forKey: .pesajes) ?? []
+    }
+}
+
+/// Un pesaje en el archivo de exportación.
+public struct PesajeExportado: Codable, Equatable, Sendable {
+    public var id: String
+    public var fecha: Date
+    public var kg: Double
+    public var notas: String?
+
+    public init(id: String, fecha: Date, kg: Double, notas: String? = nil) {
+        self.id = id
+        self.fecha = fecha
+        self.kg = kg
+        self.notas = notas
     }
 }
 
@@ -124,6 +147,12 @@ public struct AjustesExportados: Codable, Equatable, Sendable {
     public var descansoPorDefectoSegundos: Int
     /// En kg. Cero significa que no se ha puesto, no que pese cero.
     public var pesoCorporal: Double?
+    /// Peso al que apunta, en kg. `nil` si no ha puesto ninguno: sin esto, un
+    /// consejo sobre el peso tendría que adivinar hacia dónde va.
+    public var objetivoPesoKg: Double?
+    /// Sesiones por semana por debajo de las cuales la semana no se da por
+    /// cumplida. `nil` si lo tiene apagado.
+    public var sesionesMinimasSemana: Int?
 
     public init(
         objetivosSemanales: [String: Int],
@@ -135,7 +164,9 @@ public struct AjustesExportados: Codable, Equatable, Sendable {
         rirPorDefectoMin: Int,
         rirPorDefectoMax: Int,
         descansoPorDefectoSegundos: Int,
-        pesoCorporal: Double?
+        pesoCorporal: Double?,
+        objetivoPesoKg: Double? = nil,
+        sesionesMinimasSemana: Int? = nil
     ) {
         self.objetivosSemanales = objetivosSemanales
         self.incrementoBarra = incrementoBarra
@@ -147,6 +178,8 @@ public struct AjustesExportados: Codable, Equatable, Sendable {
         self.rirPorDefectoMax = rirPorDefectoMax
         self.descansoPorDefectoSegundos = descansoPorDefectoSegundos
         self.pesoCorporal = pesoCorporal
+        self.objetivoPesoKg = objetivoPesoKg
+        self.sesionesMinimasSemana = sesionesMinimasSemana
     }
 }
 

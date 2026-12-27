@@ -213,7 +213,21 @@ function generarFixture() {
       rirPorDefectoMax: 2,
       descansoPorDefectoSegundos: 90,
       pesoCorporal: 78.5,
+      objetivoPesoKg: 75,
+      sesionesMinimasSemana: 2,
     },
+    // Las fechas son múltiplos de 7 días a propósito: así caen siempre en la
+    // misma posición de la semana y el fixture no cambia de significado según
+    // el día en que se corran los tests. Con 19 días atrás, el pesaje caía en
+    // una semana u otra según fuera lunes o jueves.
+    //
+    // Dos el mismo día (que es el caso de pesarse, ver un número raro y
+    // repetir) y luego un hueco de dos semanas enteras sin ninguno.
+    pesajes: [
+      { id: 'p1', fecha: diasAtras(21), kg: 80 },
+      { id: 'p2', fecha: diasAtras(21), kg: 80.4 },
+      { id: 'p3', fecha: diasAtras(0), kg: 78.5 },
+    ],
   }
 }
 
@@ -282,6 +296,7 @@ const { respuestas, errores } = await hablarConElServidor([
   llamar(15, 'ejercicios_disponibles', { material: 'mancuerna' }),
   llamar(16, 'ejercicios_disponibles', { grupo: 'inventado' }),
   llamar(17, 'ajustes'),
+  llamar(26, 'peso_corporal'),
   llamar(25, 'plan'),
   llamar(18, 'propuestas_pendientes'),
   // Una rutina válida, con los nombres tal y como están en la biblioteca.
@@ -339,7 +354,7 @@ const { respuestas, errores } = await hablarConElServidor([
 const por = Object.fromEntries(respuestas.map((r) => [r.id, r]))
 
 // Una notificación no se responde: 14 mensajes, 13 respuestas.
-comprobar(respuestas.length === 25, `se esperaban 25 respuestas, llegaron ${respuestas.length}`)
+comprobar(respuestas.length === 26, `se esperaban 26 respuestas, llegaron ${respuestas.length}`)
 comprobar(
   respuestas.every((r) => r.jsonrpc === '2.0'),
   'alguna respuesta no lleva jsonrpc 2.0'
@@ -352,7 +367,7 @@ comprobar(por[1].result.capabilities.tools !== undefined, 'no declara capability
 
 // tools/list: todas con descripción y esquema de objeto.
 const herramientas = por[2].result.tools
-comprobar(herramientas.length === 12, `se esperaban 12 herramientas, hay ${herramientas.length}`)
+comprobar(herramientas.length === 13, `se esperaban 13 herramientas, hay ${herramientas.length}`)
 for (const t of herramientas) {
   comprobar(typeof t.description === 'string' && t.description.length > 20, `${t.name}: descripción pobre`)
   comprobar(t.inputSchema?.type === 'object', `${t.name}: inputSchema no es object`)
@@ -700,6 +715,54 @@ comprobar(
   plan.proximos[0].rutina === 'Martes – Tirón',
   'el día del plan no dice con qué rutina se entrena'
 )
+
+// ─── Peso corporal ──────────────────────────────────────────────────────────
+
+const peso = contenido(por[26])
+comprobar(peso.pesajes === 3, `pesajes = ${peso.pesajes}, esperado 3`)
+comprobar(peso.objetivoKg === 75, `objetivo = ${peso.objetivoKg}, esperado 75`)
+comprobar(
+  peso.mediaSemanaActualKg === 78.5,
+  `media de la semana = ${peso.mediaSemanaActualKg}, esperado 78,5`
+)
+// Los dos del mismo día se promedian: (80 + 80,4)/2 = 80,2, no dos filas.
+comprobar(
+  peso.semanas[0].mediaKg === 80.2 && peso.semanas[0].pesajes === 2,
+  `media de la primera semana = ${peso.semanas[0]?.mediaKg} con ${peso.semanas[0]?.pesajes} pesajes`
+)
+// Tres semanas de distancia entre los dos grupos: la bajada de 1,7 kg se
+// reparte entre las semanas que de verdad pasaron, no se atribuye a una sola.
+comprobar(
+  peso.cambioPorSemanaKg === -0.57,
+  `cambio por semana = ${peso.cambioPorSemanaKg}, esperado -0,57`
+)
+comprobar(peso.faltanKg === 3.5, `faltan = ${peso.faltanKg}, esperado 3,5`)
+comprobar(
+  peso.semanasAlObjetivo !== null && peso.semanasAlObjetivo > 0,
+  'bajando hacia el objetivo y no estima semanas'
+)
+// Las dos semanas de en medio no aparecen: darlas por cero sería inventarse
+// una bajada de ochenta kilos.
+comprobar(peso.semanas.length === 2, `semanas con media = ${peso.semanas.length}, esperado 2`)
+comprobar(
+  peso.semanas.every((s) => s.mediaKg > 0),
+  'una semana sin pesajes se ha colado con media cero'
+)
+comprobar(
+  peso.semanas[0].semana < peso.semanas[1].semana,
+  'las semanas no van de la más antigua a la más reciente'
+)
+
+// Los ajustes también tienen que llevar el objetivo y el suelo de sesiones:
+// sin ellos, un consejo sobre el peso o sobre la semana sería una suposición.
+comprobar(ajustesLeidos.objetivoPesoKg === 75, `objetivo en ajustes = ${ajustesLeidos.objetivoPesoKg}`)
+comprobar(
+  ajustesLeidos.sesionesMinimasSemana === 2,
+  `suelo de sesiones = ${ajustesLeidos.sesionesMinimasSemana}`
+)
+
+// El caso de «ningún pesaje» se cubre en los tests del núcleo
+// (ServicioPesoTests), que no necesitan levantar el servidor.
 
 // ─── Resultado ──────────────────────────────────────────────────────────────
 

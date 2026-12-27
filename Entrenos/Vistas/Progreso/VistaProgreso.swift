@@ -10,6 +10,8 @@ struct VistaProgreso: View {
     @State private var tendencia: [SeriesDeSemana] = []
     @State private var tendenciaPorRegion: [SeriesDeSemanaYRegion] = []
     @State private var ejercicios: [(ejercicio: Ejercicio, ultimaVez: Date)] = []
+    @State private var constancia: [SemanaDeConstancia] = []
+    @State private var tendenciaPeso = TendenciaPeso()
     @State private var busqueda = ""
     /// Se fija al recargar y no se lee en el cuerpo de la vista: así la lista
     /// no cambia de color a mitad de un redibujado.
@@ -50,6 +52,30 @@ struct VistaProgreso: View {
                         }
                         .padding(.vertical, 6)
                     }
+                }
+
+                // Antes del detalle por grupo van las dos preguntas que un plan
+                // de varias semanas hace cada semana: ¿has ido?, ¿y cuánto
+                // pesas? El volumen por grupo importa, pero no es lo que tumba
+                // un plan.
+                if !constancia.isEmpty {
+                    Section {
+                        TarjetaConstancia(semanas: constancia)
+                    } header: {
+                        Text("Constancia")
+                    } footer: {
+                        Text("Cuenta entrenos terminados. La semana en curso no se da por incumplida mientras todavía pueda llegar al mínimo.")
+                    }
+                }
+
+                Section {
+                    NavigationLink {
+                        VistaPeso()
+                    } label: {
+                        TarjetaPeso(tendencia: tendenciaPeso, objetivoKg: ajustes?.objetivoPesoKg ?? 0)
+                    }
+                } header: {
+                    Text("Peso corporal")
                 }
 
                 // El cuerpo antes que la lista: dice dónde se ha ido la
@@ -212,6 +238,11 @@ struct VistaProgreso: View {
         tendenciaPorRegion = repositorio.tendenciaSemanalPorRegion(semanas: 8)
         fraccionDeSemana = CalendarioEntrenos.fraccionTranscurridaDeSemana(Date())
         ejercicios = repositorio.ejerciciosConHistorial()
+        constancia = cargados.sesionesMinimasSemana > 0
+            ? repositorio.constancia(semanas: 8)
+            : []
+        tendenciaPeso = RepositorioPeso(contexto: contexto)
+            .tendencia(objetivoKg: cargados.objetivoPesoKg)
     }
 }
 

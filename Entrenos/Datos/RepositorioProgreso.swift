@@ -165,4 +165,29 @@ struct RepositorioProgreso {
         }
         return resultado.map { (ejercicio: $0.0, ultimaVez: $0.1) }
     }
+
+    // MARK: - Constancia
+
+    /// Sesiones por semana frente al suelo de `Ajustes.sesionesMinimasSemana`.
+    ///
+    /// Cuenta **entrenos terminados**, no series: un plan de varias semanas se
+    /// cae por no ir, no por hacer pocas series un día.
+    func constancia(semanas: Int, hasta fecha: Date = Date()) -> [SemanaDeConstancia] {
+        let suelo = Ajustes.cargar(en: contexto).sesionesMinimasSemana
+        // Se piden solo los entrenos de la ventana mirada, y no el historial
+        // entero: con dos años dentro, contar cuatro semanas no tiene por qué
+        // traerse todas las filas.
+        let desde = CalendarioEntrenos.ultimasSemanas(semanas, hasta: fecha).first
+            ?? CalendarioEntrenos.inicioDeSemana(de: fecha)
+        let hastaExclusive = CalendarioEntrenos.inicioDeSemanaSiguiente(de: fecha)
+        let fechas = repositorio
+            .entrenosFinalizados(desde: desde, hasta: hastaExclusive)
+            .map(\.fechaInicio)
+        return ServicioConstancia.ultimasSemanas(
+            fechas,
+            semanas: semanas,
+            suelo: suelo,
+            hasta: fecha
+        )
+    }
 }

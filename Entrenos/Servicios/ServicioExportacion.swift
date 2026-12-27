@@ -58,7 +58,8 @@ struct ServicioExportacion {
             entrenos: entrenos,
             carreras: carreras,
             ajustes: exportarAjustes(),
-            plan: exportarPlan()
+            plan: exportarPlan(),
+            pesajes: exportarPesajes()
         )
     }
 
@@ -82,6 +83,21 @@ struct ServicioExportacion {
     /// Los ajustes que cambian cómo se leen los datos o qué se puede
     /// aconsejar con ellos. Los de interfaz —vibrar, notificar— no salen:
     /// a quien lee el archivo no le dicen nada.
+    /// Los pesajes, del más antiguo al más reciente: así quien lee el archivo
+    /// puede recorrerlos en el orden en que pasaron sin tener que ordenarlos.
+    private func exportarPesajes() -> [PesajeExportado] {
+        RepositorioPeso(contexto: contexto).pesajes()
+            .reversed()
+            .map {
+                PesajeExportado(
+                    id: $0.idPublico.uuidString,
+                    fecha: $0.fecha,
+                    kg: $0.kg,
+                    notas: $0.notas.isEmpty ? nil : $0.notas
+                )
+            }
+    }
+
     private func exportarAjustes() -> AjustesExportados {
         let ajustes = Ajustes.cargar(en: contexto)
         var objetivos: [String: Int] = [:]
@@ -100,7 +116,11 @@ struct ServicioExportacion {
             descansoPorDefectoSegundos: ajustes.descansoPorDefecto,
             // Cero es «sin poner», no un peso. Mandarlo como cero haría que
             // una estimación de calorías o de carga relativa saliera absurda.
-            pesoCorporal: ajustes.pesoCorporal > 0 ? ajustes.pesoCorporal : nil
+            pesoCorporal: ajustes.pesoCorporal > 0 ? ajustes.pesoCorporal : nil,
+            objetivoPesoKg: ajustes.objetivoPesoKg > 0 ? ajustes.objetivoPesoKg : nil,
+            sesionesMinimasSemana: ajustes.sesionesMinimasSemana > 0
+                ? ajustes.sesionesMinimasSemana
+                : nil
         )
     }
 
