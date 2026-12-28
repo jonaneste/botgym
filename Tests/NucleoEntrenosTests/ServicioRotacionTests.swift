@@ -191,7 +191,7 @@ final class ServicioRotacionTests: XCTestCase {
         XCTAssertEqual(activa, "Plan 105")
     }
 
-    func testSinHistorialLaCarpetaActivaEsLaPrimeraConRutinas() {
+    func testLasCarpetasSinRutinasNoCuentanParaLaActiva() {
         let carpetas = [
             (nombre: "Vacía", rutinas: [String]()),
             (nombre: "Plan 105", rutinas: plan105),
@@ -200,6 +200,38 @@ final class ServicioRotacionTests: XCTestCase {
             ServicioRotacion.carpetaActiva(carpetas: carpetas, historial: []),
             "Plan 105"
         )
+    }
+
+    /// Sin historial que case, gana la última carpeta, que llega ordenada por
+    /// `orden` y es por tanto la que se añadió después.
+    func testSinHistorialQueCaseGanaLaUltimaCarpeta() {
+        let carpetas = [
+            (nombre: "Plan 105", rutinas: plan105),
+            (nombre: "Plan 105 PPL", rutinas: ["1 · Empuje", "2 · Tirón"]),
+        ]
+        XCTAssertEqual(
+            ServicioRotacion.carpetaActiva(carpetas: carpetas, historial: []),
+            "Plan 105 PPL"
+        )
+    }
+
+    /// El caso de Jon: entrenó con nombres de un plan que ya no existe, y al
+    /// cargar el plan nuevo junto al anterior la rotación se quedaba clavada
+    /// en el viejo. Para salir había que terminar un entreno del nuevo, y el
+    /// nuevo no se proponía nunca.
+    func testUnHistorialQueNoCasaConNadaNoAnclaEnLaCarpetaVieja() {
+        let carpetas = [
+            (nombre: "Plan 105", rutinas: plan105),
+            (nombre: "Plan 105 PPL", rutinas: ["1 · Empuje", "2 · Tirón"]),
+        ]
+        let activa = ServicioRotacion.carpetaActiva(
+            carpetas: carpetas,
+            historial: [
+                hecho("Viernes – Hombros y brazos", 70),
+                hecho("Martes – Pecho y tríceps", 75),
+            ]
+        )
+        XCTAssertEqual(activa, "Plan 105 PPL")
     }
 
     /// Un entreno que no es de ninguna carpeta no decide cuál está activa: se
