@@ -128,14 +128,37 @@ public enum ServicioRotacion {
     ///
     /// Llega ordenada por `orden`, así que la última es la que se añadió
     /// después.
+    /// - Parameter creadas: cuándo se cargó cada carpeta, por nombre. Con eso,
+    ///   una carpeta que llegó **después** del último entreno gana sin esperar
+    ///   a que se entrene: cargar un plan es decir que el siguiente entreno es
+    ///   de ese plan, y si no, la pantalla de inicio sigue empujando el plan
+    ///   viejo justo el día que se cambia de plan. Vacío, manda el historial
+    ///   como siempre.
     public static func carpetaActiva(
         carpetas: [(nombre: String, rutinas: [String])],
-        historial: [EntrenoEnRotacion]
+        historial: [EntrenoEnRotacion],
+        creadas: [String: Date] = [:]
     ) -> String? {
         let conRutinas = carpetas.filter { !$0.rutinas.isEmpty }
         guard !conRutinas.isEmpty else { return nil }
 
-        for entreno in historial.sorted(by: { $0.fecha > $1.fecha }) {
+        let porFecha = historial.sorted(by: { $0.fecha > $1.fecha })
+
+        // Sin entrenos no hay «después del último» que valga, y manda la regla
+        // de siempre.
+        if let ultimo = porFecha.first?.fecha {
+            let recién = conRutinas.compactMap { carpeta -> (nombre: String, fecha: Date)? in
+                guard let fecha = creadas[carpeta.nombre], fecha > ultimo else { return nil }
+                return (carpeta.nombre, fecha)
+            }
+            // La más nueva de las nuevas: cargar dos planes seguidos deja el
+            // segundo como el de ahora.
+            if let gana = recién.max(by: { $0.fecha < $1.fecha }) {
+                return gana.nombre
+            }
+        }
+
+        for entreno in porFecha {
             let buscado = NombreNormalizado.de(entreno.nombreRutina)
             if let carpeta = conRutinas.first(where: { carpeta in
                 carpeta.rutinas.contains { NombreNormalizado.de($0) == buscado }

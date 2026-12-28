@@ -260,6 +260,90 @@ final class ServicioRotacionTests: XCTestCase {
         )
     }
 
+    // MARK: - Un plan recién cargado
+
+    /// El día que se cambia de plan. El historial entero es del plan viejo, y
+    /// sin esto la pantalla de inicio sigue empujándolo hasta que se termina
+    /// un entreno del nuevo, que es justo lo que no se encuentra cómo hacer.
+    func testUnPlanCargadoDespuesDelUltimoEntrenoManda() {
+        let carpetas = [
+            (nombre: "Plan 105", rutinas: plan105),
+            (nombre: "Plan 105 PPL", rutinas: ["1 · Empuje", "2 · Tirón"]),
+        ]
+        XCTAssertEqual(
+            ServicioRotacion.carpetaActiva(
+                carpetas: carpetas,
+                historial: [hecho("Cuerpo completo A", 12)],
+                creadas: ["Plan 105": fecha(1), "Plan 105 PPL": fecha(14)]
+            ),
+            "Plan 105 PPL"
+        )
+    }
+
+    /// Cargarlo antes del último entreno no dice nada: si se cargó y luego se
+    /// siguió entrenando el viejo, el viejo es el de ahora.
+    func testUnPlanCargadoAntesDelUltimoEntrenoNoManda() {
+        let carpetas = [
+            (nombre: "Plan 105", rutinas: plan105),
+            (nombre: "Plan 105 PPL", rutinas: ["1 · Empuje"]),
+        ]
+        XCTAssertEqual(
+            ServicioRotacion.carpetaActiva(
+                carpetas: carpetas,
+                historial: [hecho("Cuerpo completo A", 20)],
+                creadas: ["Plan 105": fecha(1), "Plan 105 PPL": fecha(14)]
+            ),
+            "Plan 105"
+        )
+    }
+
+    func testEntreDosPlanesNuevosGanaElUltimoCargado() {
+        let carpetas = [
+            (nombre: "Plan 105", rutinas: plan105),
+            (nombre: "Prueba", rutinas: ["Full body"]),
+            (nombre: "Plan 105 PPL", rutinas: ["1 · Empuje"]),
+        ]
+        XCTAssertEqual(
+            ServicioRotacion.carpetaActiva(
+                carpetas: carpetas,
+                historial: [hecho("Cuerpo completo A", 10)],
+                creadas: ["Prueba": fecha(12), "Plan 105 PPL": fecha(18)]
+            ),
+            "Plan 105 PPL"
+        )
+    }
+
+    /// Una carpeta nueva pero vacía no puede mandar: no hay nada que proponer.
+    func testUnaCarpetaNuevaSinRutinasNoManda() {
+        let carpetas = [
+            (nombre: "Plan 105", rutinas: plan105),
+            (nombre: "Recién creada", rutinas: [String]()),
+        ]
+        XCTAssertEqual(
+            ServicioRotacion.carpetaActiva(
+                carpetas: carpetas,
+                historial: [hecho("Cuerpo completo A", 10)],
+                creadas: ["Recién creada": fecha(20)]
+            ),
+            "Plan 105"
+        )
+    }
+
+    /// Sin fechas, todo sigue como antes.
+    func testSinFechasDecideElHistorialComoSiempre() {
+        let carpetas = [
+            (nombre: "Plan 105", rutinas: plan105),
+            (nombre: "Plan 105 PPL", rutinas: ["1 · Empuje"]),
+        ]
+        XCTAssertEqual(
+            ServicioRotacion.carpetaActiva(
+                carpetas: carpetas,
+                historial: [hecho("Cuerpo completo A", 10)]
+            ),
+            "Plan 105"
+        )
+    }
+
     func testSinCarpetasConRutinasNoHayActiva() {
         XCTAssertNil(ServicioRotacion.carpetaActiva(carpetas: [], historial: []))
         XCTAssertNil(

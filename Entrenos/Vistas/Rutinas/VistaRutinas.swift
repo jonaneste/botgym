@@ -259,17 +259,13 @@ struct VistaRutinas: View {
     /// El mismo cálculo que hace la pantalla de inicio, para que las dos
     /// pantallas no puedan decir cosas distintas.
     private func buscarLaCarpetaActiva() {
-        let historial = RepositorioEntrenos(contexto: contexto)
-            .entrenosFinalizados(limite: 30)
-            .compactMap { entreno -> EntrenoEnRotacion? in
-                guard let nombre = entreno.nombreRutinaOrigen, !nombre.isEmpty else { return nil }
-                return EntrenoEnRotacion(nombreRutina: nombre, fecha: entreno.fechaInicio)
-            }
+        let repositorio = RepositorioEntrenos(contexto: contexto)
         nombreCarpetaActiva = ServicioRotacion.carpetaActiva(
             carpetas: carpetas.map {
-                (nombre: $0.nombre, rutinas: $0.rutinasOrdenadas.map(\.nombre))
+                (nombre: $0.nombre, rutinas: $0.rutinasEntrenables.map(\.nombre))
             },
-            historial: historial
+            historial: repositorio.entrenosParaRotacion(),
+            creadas: repositorio.fechasDeCarpetas()
         )
     }
 

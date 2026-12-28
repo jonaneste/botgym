@@ -198,9 +198,10 @@ struct VistaProgreso: View {
         let carpetas = repositorio.carpetas()
         let activa = ServicioRotacion.carpetaActiva(
             carpetas: carpetas.map {
-                (nombre: $0.nombre, rutinas: $0.rutinasOrdenadas.map(\.nombre))
+                (nombre: $0.nombre, rutinas: $0.rutinasEntrenables.map(\.nombre))
             },
-            historial: repositorio.entrenosParaRotacion()
+            historial: repositorio.entrenosParaRotacion(),
+            creadas: repositorio.fechasDeCarpetas()
         ) ?? ""
 
         if ajustes.objetivosSemanales.isEmpty {

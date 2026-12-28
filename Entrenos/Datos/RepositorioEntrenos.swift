@@ -146,6 +146,18 @@ struct RepositorioEntrenos {
         }
     }
 
+    /// Cuándo se cargó cada carpeta, por nombre. Es lo que deja a la rotación
+    /// saber que un plan acaba de entrar.
+    func fechasDeCarpetas() -> [String: Date] {
+        var fechas: [String: Date] = [:]
+        for carpeta in carpetas() {
+            // Con el nombre repetido gana la más nueva, que es la que la
+            // rotación busca.
+            fechas[carpeta.nombre] = max(carpeta.fechaCreacion, fechas[carpeta.nombre] ?? .distantPast)
+        }
+        return fechas
+    }
+
     /// Todas las rutinas, estén en la carpeta que estén.
     func rutinas() -> [Rutina] {
         let descriptor = FetchDescriptor<Rutina>(
