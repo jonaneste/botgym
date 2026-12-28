@@ -23,7 +23,12 @@ def material_piel():
         bsdf.inputs["Subsurface Weight"].default_value = 0.30
         bsdf.inputs["Subsurface Radius"].default_value = (0.11, 0.045, 0.025)
     if "Specular IOR Level" in bsdf.inputs:
-        bsdf.inputs["Specular IOR Level"].default_value = 0.42
+        bsdf.inputs["Specular IOR Level"].default_value = 0.34
+    # Pelusa: a contraluz la piel no corta como el plástico.
+    if "Sheen Weight" in bsdf.inputs:
+        bsdf.inputs["Sheen Weight"].default_value = 0.16
+        bsdf.inputs["Sheen Roughness"].default_value = 0.30
+        bsdf.inputs["Sheen Tint"].default_value = (0.95, 0.80, 0.72, 1.0)
 
     # Manchas grandes de tono: unas zonas más rojas que otras.
     coords = nodos.new("ShaderNodeTexCoord")
@@ -37,7 +42,23 @@ def material_piel():
     rampa.color_ramp.elements[1].color = (0.63, 0.43, 0.345, 1.0)
     enlaces.new(coords.outputs["Object"], manchas.inputs["Vector"])
     enlaces.new(manchas.outputs["Fac"], rampa.inputs["Fac"])
-    enlaces.new(rampa.outputs["Color"], bsdf.inputs["Base Color"])
+
+    # Oclusión: axilas, cuello y el hueco entre los pectorales se oscurecen
+    # solos. Sin esto el cuerpo se lee como una pieza inflada de un color.
+    ao = nodos.new("ShaderNodeAmbientOcclusion")
+    ao.inputs["Distance"].default_value = 0.055
+    ao.samples = 4
+    sombra = nodos.new("ShaderNodeMapRange")
+    sombra.inputs["To Min"].default_value = 0.62
+    sombra.inputs["To Max"].default_value = 1.0
+    mezcla = nodos.new("ShaderNodeMix")
+    mezcla.data_type = "RGBA"
+    mezcla.blend_type = "MULTIPLY"
+    mezcla.inputs["Factor"].default_value = 1.0
+    enlaces.new(ao.outputs["AO"], sombra.inputs["Value"])
+    enlaces.new(rampa.outputs["Color"], mezcla.inputs[6])
+    enlaces.new(sombra.outputs["Result"], mezcla.inputs[7])
+    enlaces.new(mezcla.outputs[2], bsdf.inputs["Base Color"])
 
     # Brillo irregular: la piel no es mate por igual.
     brillo = nodos.new("ShaderNodeTexNoise")
@@ -87,8 +108,8 @@ def material_ojo():
     rampa.color_ramp.elements[0].color = (0.012, 0.008, 0.006, 1.0)   # pupila
     iris = rampa.color_ramp.elements.new(0.12)
     iris.color = (0.10, 0.06, 0.035, 1.0)
-    blanco = rampa.color_ramp.elements.new(0.30)
-    blanco.color = (0.72, 0.70, 0.68, 1.0)
+    blanco = rampa.color_ramp.elements.new(0.26)
+    blanco.color = (0.80, 0.78, 0.76, 1.0)
     mapa = nodos.new("ShaderNodeMapRange")
     mapa.inputs["From Min"].default_value = -1.0
     mapa.inputs["From Max"].default_value = 0.0
@@ -115,8 +136,10 @@ def material_banda():
     mat = bpy.data.materials.new("Banda")
     mat.use_nodes = True
     b = mat.node_tree.nodes["Principled BSDF"]
-    b.inputs["Base Color"].default_value = (0.045, 0.16, 0.62, 1.0)
-    b.inputs["Roughness"].default_value = 0.7
+    b.inputs["Base Color"].default_value = (0.018, 0.058, 0.26, 1.0)
+    b.inputs["Roughness"].default_value = 0.76
+    if "Sheen Weight" in b.inputs:
+        b.inputs["Sheen Weight"].default_value = 0.2
     return mat
 
 

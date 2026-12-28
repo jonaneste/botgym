@@ -6,7 +6,7 @@ del recorrido. El vídeo va y vuelve, así que no hace falta describir la vuelta
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy, math
-from mathutils import Vector
+from mathutils import Vector, Euler
 import render, equipo
 
 
@@ -18,9 +18,9 @@ def suave(t):
 class Sentadilla:
     clave = "sentadilla"
     nombre = "Sentadilla"
-    camara = ((2.15, -2.35, 1.35), (0, 0.06, 0.98), 55)
+    camara = ((2.5, -2.75, 1.45), (0, 0.06, 0.92), 46)
     centro_luz = (0, 0, 1.05)
-    centro_icono = (0, 0.06, 1.02)
+    centro_icono = (0, 0.06, 0.98)
 
     def montar(self, f):
         self.barra = equipo.barra()
@@ -32,17 +32,23 @@ class Sentadilla:
         f.girar_objetivo("pie.L", (0, 0, -11)); f.girar_objetivo("pie.R", (0, 0, 11))
         f.mover("rodilla.L", (0.40, -1.3, 0.45)); f.mover("rodilla.R", (-0.40, -1.3, 0.45))
         f.mover("codo.L", (0.85, 1.4, 0.25)); f.mover("codo.R", (-0.85, 1.4, 0.25))
-        for h, g in (("spine05", 13), ("spine04", 9), ("spine03", 6)):
+        for h, g in (("spine05", 17), ("spine04", 12), ("spine03", 8)):
             f.girar_mundo(h, (g * s, 0, 0))
-        f.girar_mundo("neck02", (-10 * s, 0, 0))
-        f.cadera((0, 0.02 + 0.21 * s, -0.36 * s))
+        f.girar_mundo("neck02", (-14 * s, 0, 0))
+        # Hasta el paralelo: medio metro de bajada. Con menos parecía que la
+        # figura solo doblaba un poco las rodillas.
+        f.cadera((0, 0.03 + 0.26 * s, -0.50 * s))
         bpy.context.view_layer.update()
         cuello = f.arm.matrix_world @ f.arm.pose.bones["neck01"].head
-        self.barra.location = (0, cuello.y + 0.085, cuello.z - 0.055)
+        # La barra va sobre el trapecio, así que el hueco donde se apoya gira
+        # con el tronco. Sumado en el mundo se le iba al pecho al inclinarse.
+        inclinacion = math.radians(37 * s)
+        detras = Euler((inclinacion, 0, 0)).to_matrix() @ Vector((0, 0.085, -0.055))
+        self.barra.location = cuello + detras
         for lado, signo in (("L", 1), ("R", -1)):
-            f.mover(f"mano.{lado}", (signo * 0.38, self.barra.location.y,
-                                     self.barra.location.z - 0.015))
             f.girar_objetivo(f"mano.{lado}", (0, signo * -70, 0))
+            f.agarrar(lado, (signo * 0.38, self.barra.location.y,
+                             self.barra.location.z - 0.01))
         return [self.barra]
 
 
@@ -58,7 +64,7 @@ class PressBanca:
         self.alto_banco = 0.46
         equipo.banco(largo=1.45, alto=self.alto_banco, pos=(0, 1.00, 0))
         equipo.soportes(alto=1.22, separacion=0.50, pos=(0, 1.62, 0))
-        self.barra = equipo.barra()
+        self.barra = equipo.barra(discos=2, radio_disco=0.20)
         # Tumbado boca arriba, cabeza hacia +Y, sobre el banco.
         f.orientar(rot=(-90, 0, 0), pos=(0, -0.18, self.alto_banco + 0.10))
         f.agarre("L", 1.0); f.agarre("R", 1.0)
@@ -70,11 +76,15 @@ class PressBanca:
         f.girar_objetivo("pie.L", (82, 0, 0)); f.girar_objetivo("pie.R", (82, 0, 0))
         f.mover("rodilla.L", (0.5, 0.55, 1.7)); f.mover("rodilla.R", (-0.5, 0.55, 1.7))
         f.mover("codo.L", (1.35, 0.95, -0.1)); f.mover("codo.R", (-1.35, 0.95, -0.1))
-        altura = 1.24 - 0.48 * s          # barra arriba -> al pecho
+        altura = 1.14 - 0.44 * s          # brazos estirados -> barra al pecho
         self.barra.location = (0, 1.06, altura)
         for lado, signo in (("L", 1), ("R", -1)):
-            f.mover(f"mano.{lado}", (signo * 0.42, 1.06, altura - 0.02))
             f.girar_objetivo(f"mano.{lado}", (0, signo * -80, 0))
+            f.agarrar(lado, (signo * 0.42, 1.06, altura - 0.02))
+        # La barra se cuelga de los puños ya resueltos: pedirle una altura
+        # fija la deja flotando en cuanto el brazo no llega hasta ahí.
+        izq, der = f.puno("L"), f.puno("R")
+        self.barra.location = (izq + der) / 2
         return [self.barra]
 
 
@@ -102,10 +112,10 @@ class PressMilitar:
         adelante = -0.14 + 0.12 * s
         for lado, signo in (("L", 1), ("R", -1)):
             f.mover(f"codo.{lado}", (signo * 1.3, 0.5 - 0.3 * s, 0.6 + 0.6 * s))
-            f.mover(f"mano.{lado}", (signo * ancho, adelante, altura))
             f.girar_objetivo(f"mano.{lado}", (0, signo * -72, 0))
+            f.agarrar(lado, (signo * ancho, adelante, altura))
         for lado in "LR":
-            self.pesas[lado].location = f.palma(lado)
+            self.pesas[lado].location = f.puno(lado)
         return list(self.pesas.values())
 
 
@@ -118,7 +128,7 @@ class RemoConBarra:
     centro_icono = (0, 0.05, 0.88)
 
     def montar(self, f):
-        self.barra = equipo.barra(radio_disco=0.21)
+        self.barra = equipo.barra(discos=1, radio_disco=0.18)
         f.agarre("L", 1.0); f.agarre("R", 1.0)
 
     def pose(self, f, t):
@@ -138,8 +148,12 @@ class RemoConBarra:
         for lado, signo in (("L", 1), ("R", -1)):
             # El codo sube hacia atrás conforme la barra llega al abdomen.
             f.mover(f"codo.{lado}", (signo * 0.95, 0.5 + 0.5 * s, 0.6 + 0.5 * s))
-            f.mover(f"mano.{lado}", (signo * 0.34, self.barra.location.y, altura))
             f.girar_objetivo(f"mano.{lado}", (0, signo * -85, 0))
+            f.agarrar(lado, (signo * 0.34, self.barra.location.y, altura))
+        # La barra se cuelga de los puños ya resueltos: pedirle una altura
+        # fija la deja flotando en cuanto el brazo no llega hasta ahí.
+        izq, der = f.puno("L"), f.puno("R")
+        self.barra.location = (izq + der) / 2
         return [self.barra]
 
 
@@ -152,7 +166,7 @@ class PesoMuertoRumano:
     centro_icono = (0, 0.05, 0.95)
 
     def montar(self, f):
-        self.barra = equipo.barra()
+        self.barra = equipo.barra(discos=2, radio_disco=0.20)
         f.agarre("L", 1.0); f.agarre("R", 1.0)
 
     def pose(self, f, t):
@@ -166,13 +180,19 @@ class PesoMuertoRumano:
         f.cadera((0, 0.20 * s, -0.05 * s))
         bpy.context.view_layer.update()
         hombro = f.arm.matrix_world @ f.arm.pose.bones["spine01"].head
-        altura = 0.90 - 0.60 * s
+        # La barra cuelga de los hombros: si se le pone una altura fija, al
+        # bajar el tronco los brazos ya no llegan y se queda suelta.
+        altura = hombro.z - 0.70
         # La barra va pegada a la pierna, no colgando por delante.
         self.barra.location = (0, -0.13 - 0.03 * s, altura)
         for lado, signo in (("L", 1), ("R", -1)):
             f.mover(f"codo.{lado}", (signo * 0.9, 1.3, 0.5))
-            f.mover(f"mano.{lado}", (signo * 0.30, self.barra.location.y, altura))
             f.girar_objetivo(f"mano.{lado}", (0, signo * -85, 0))
+            f.agarrar(lado, (signo * 0.30, self.barra.location.y, altura))
+        # La barra se cuelga de los puños ya resueltos: pedirle una altura
+        # fija la deja flotando en cuanto el brazo no llega hasta ahí.
+        izq, der = f.puno("L"), f.puno("R")
+        self.barra.location = (izq + der) / 2
         return [self.barra]
 
 
@@ -198,11 +218,11 @@ class ElevacionesLaterales:
         altura = 0.80 + 0.60 * s
         for lado, signo in (("L", 1), ("R", -1)):
             f.mover(f"codo.{lado}", (signo * 1.1, 0.9, 0.5 + 0.7 * s))
-            f.mover(f"mano.{lado}", (signo * ancho, -0.10 - 0.02 * s, altura))
             f.girar_objetivo(f"mano.{lado}", (0, signo * (-80 + 70 * s), 0))
+            f.agarrar(lado, (signo * ancho, -0.10 - 0.02 * s, altura))
             self.pesas[lado].rotation_euler = (0, 0, math.radians(90))
         for lado in "LR":
-            self.pesas[lado].location = f.palma(lado)
+            self.pesas[lado].location = f.puno(lado)
         return list(self.pesas.values())
 
 
@@ -264,12 +284,14 @@ class JalonAlPecho:
         f.girar_mundo("spine05", (-8 - 4 * s, 0, 0))
         f.girar_mundo("neck02", (-6 * s, 0, 0))
         altura = 1.92 - 0.57 * s
-        self.barra.location = (0, 0.12, altura)
-        equipo.tensar(self.cable, self.polea, (0, 0.12, altura))
         for lado, signo in (("L", 1), ("R", -1)):
             f.mover(f"codo.{lado}", (signo * 1.15, 0.9, 1.1 - 0.5 * s))
-            f.mover(f"mano.{lado}", (signo * 0.49, 0.12, altura - 0.01))
             f.girar_objetivo(f"mano.{lado}", (0, signo * -80, 0))
+            f.agarrar(lado, (signo * 0.49, 0.12, altura - 0.01))
+        # La barra cuelga del cable, así que va donde hayan quedado los puños.
+        izq, der = f.puno("L"), f.puno("R")
+        self.barra.location = (izq + der) / 2
+        equipo.tensar(self.cable, self.polea, self.barra.location)
         return [self.barra]
 
 
@@ -303,8 +325,8 @@ class FacePull:
         equipo.tensar(self.cable, self.polea, (0, avance, altura + 0.03))
         for lado, signo in (("L", 1), ("R", -1)):
             f.mover(f"codo.{lado}", (signo * (0.9 + 0.7 * s), 0.2 + 0.9 * s, 1.25 + 0.2 * s))
-            f.mover(f"mano.{lado}", (signo * (0.13 + 0.17 * s), avance + 0.02, altura - 0.03))
             f.girar_objetivo(f"mano.{lado}", (0, signo * -80, 0))
+            f.agarrar(lado, (signo * (0.13 + 0.17 * s), avance + 0.02, altura - 0.03))
         return [self.cuerda]
 
 
@@ -340,8 +362,8 @@ class PallofPress:
         equipo.tensar(self.cable, self.polea, (-0.06, avance, altura))
         for lado, signo in (("L", 1), ("R", -1)):
             f.mover(f"codo.{lado}", (signo * 1.0, 0.7 - 0.4 * s, 0.75))
-            f.mover(f"mano.{lado}", (signo * 0.055, avance, altura))
             f.girar_objetivo(f"mano.{lado}", (0, signo * -88, 0))
+            f.agarrar(lado, (signo * 0.055, avance, altura))
         return [self.asa]
 
 
@@ -372,10 +394,10 @@ class PressInclinado:
         avance = -0.24 - 0.06 * s
         for lado, signo in (("L", 1), ("R", -1)):
             f.mover(f"codo.{lado}", (signo * 1.4, 0.55, 0.45 + 0.5 * s))
-            f.mover(f"mano.{lado}", (signo * ancho, avance, altura))
             f.girar_objetivo(f"mano.{lado}", (0, signo * -80, 0))
+            f.agarrar(lado, (signo * ancho, avance, altura))
         for lado in "LR":
-            self.pesas[lado].location = f.palma(lado)
+            self.pesas[lado].location = f.puno(lado)
         return list(self.pesas.values())
 
 
@@ -388,7 +410,7 @@ class CurlConBarra:
     centro_icono = (0, 0, 1.10)
 
     def montar(self, f):
-        self.barra = equipo.barra(discos=1, radio_disco=0.16)
+        self.barra = equipo.barra(discos=1, radio_disco=0.115)
         f.agarre("L", 1.0); f.agarre("R", 1.0)
 
     def pose(self, f, t):
@@ -402,8 +424,12 @@ class CurlConBarra:
         self.barra.location = (0, avance, altura)
         for lado, signo in (("L", 1), ("R", -1)):
             f.mover(f"codo.{lado}", (signo * 0.62, 0.55, 0.75))
-            f.mover(f"mano.{lado}", (signo * 0.23, avance, altura))
             f.girar_objetivo(f"mano.{lado}", (0, signo * -85, 0))
+            f.agarrar(lado, (signo * 0.23, avance, altura))
+        # La barra se cuelga de los puños ya resueltos: pedirle una altura
+        # fija la deja flotando en cuanto el brazo no llega hasta ahí.
+        izq, der = f.puno("L"), f.puno("R")
+        self.barra.location = (izq + der) / 2
         return [self.barra]
 
 
@@ -430,12 +456,12 @@ class CurlMartillo:
             sl = suave(u)
             altura = 0.76 + 0.50 * sl
             f.mover(f"codo.{lado}", (signo * 0.6, 0.5, 0.72))
-            f.mover(f"mano.{lado}", (signo * (0.22 - 0.04 * sl), -0.20 - 0.08 * sl, altura))
+            f.agarrar(lado, (signo * (0.22 - 0.04 * sl), -0.20 - 0.08 * sl, altura))
             # El agarre neutro es lo que distingue el martillo del curl normal.
             f.girar_objetivo(f"mano.{lado}", (0, 0, 0))
             self.pesas[lado].rotation_euler = (0, 0, math.radians(90))
         for lado in "LR":
-            self.pesas[lado].location = f.palma(lado)
+            self.pesas[lado].location = f.puno(lado)
         return list(self.pesas.values())
 
 
@@ -465,11 +491,11 @@ class Pajaros:
         altura = hombro.z - 0.52 + 0.42 * s
         for lado, signo in (("L", 1), ("R", -1)):
             f.mover(f"codo.{lado}", (signo * 1.2, 0.8, 1.2 + 0.3 * s))
-            f.mover(f"mano.{lado}", (signo * ancho, hombro.y - 0.18 + 0.1 * s, altura))
             f.girar_objetivo(f"mano.{lado}", (0, 0, 0))
+            f.agarrar(lado, (signo * ancho, hombro.y - 0.18 + 0.1 * s, altura))
             self.pesas[lado].rotation_euler = (0, 0, math.radians(90))
         for lado in "LR":
-            self.pesas[lado].location = f.palma(lado)
+            self.pesas[lado].location = f.puno(lado)
         return list(self.pesas.values())
 
 
@@ -477,9 +503,9 @@ class Pajaros:
 class PesoMuerto:
     clave = "peso-muerto"
     nombre = "Peso muerto"
-    camara = ((2.4, -2.5, 1.35), (0, 0.0, 0.85), 55)
+    camara = ((2.6, -2.8, 1.40), (0, 0.0, 0.80), 46)
     centro_luz = (0, 0, 0.95)
-    centro_icono = (0, 0.0, 0.90)
+    centro_icono = (0, 0.0, 0.85)
 
     def montar(self, f):
         self.barra = equipo.barra()
@@ -490,16 +516,18 @@ class PesoMuerto:
         s = suave(t)
         f.mover("pie.L", (0.19, 0.0, 0.097)); f.mover("pie.R", (-0.19, 0.0, 0.097))
         f.mover("rodilla.L", (0.34, -1.3, 0.45)); f.mover("rodilla.R", (-0.34, -1.3, 0.45))
-        for h, g in (("spine05", 24), ("spine04", 17), ("spine03", 11)):
+        # Los hombros tienen que bajar hasta encima de la barra: con medio
+        # giro de tronco los brazos no llegaban y una mano quedaba en el aire.
+        for h, g in (("spine05", 30), ("spine04", 24), ("spine03", 16)):
             f.girar_mundo(h, (g * (1 - s), 0, 0))
-        f.girar_mundo("neck02", (-24 * (1 - s), 0, 0))
-        f.cadera((0, 0.16 * (1 - s), -0.26 * (1 - s)))
-        altura = 0.245 + 0.69 * s          # del suelo (disco de 45) a la cadera
+        f.girar_mundo("neck02", (-32 * (1 - s), 0, 0))
+        f.cadera((0, 0.24 * (1 - s), -0.38 * (1 - s)))
+        altura = 0.235 + 0.60 * s          # del suelo (disco de 25) a la cadera
         self.barra.location = (0, -0.14, altura)
         for lado, signo in (("L", 1), ("R", -1)):
             f.mover(f"codo.{lado}", (signo * 0.95, 1.2, 0.5))
-            f.mover(f"mano.{lado}", (signo * 0.30, -0.14, altura))
             f.girar_objetivo(f"mano.{lado}", (0, signo * -85, 0))
+            f.agarrar(lado, (signo * 0.30, -0.14, altura))
         return [self.barra]
 
 
@@ -507,9 +535,9 @@ class PesoMuerto:
 class Dominadas:
     clave = "dominadas-neutro"
     nombre = "Dominadas agarre neutro"
-    camara = ((2.3, -2.7, 1.95), (0, 0.0, 1.45), 50)
+    camara = ((2.5, -3.0, 2.00), (0, 0.0, 1.55), 40)
     centro_luz = (0, 0, 1.6)
-    centro_icono = (0, 0.0, 1.55)
+    centro_icono = (0, 0.0, 1.60)
 
     ALTO = 2.30
 
@@ -522,8 +550,8 @@ class Dominadas:
         s = suave(t)
         # Las manos se quedan en la barra y lo que sube es el cuerpo entero.
         for lado, signo in (("L", 1), ("R", -1)):
-            f.mover(f"mano.{lado}", (signo * 0.14, 0.10, self.ALTO - 0.05))
             f.girar_objetivo(f"mano.{lado}", (0, 0, 0))
+            f.agarrar(lado, (signo * 0.14, 0.10, self.ALTO - 0.05))
             f.mover(f"codo.{lado}", (signo * 1.0, -0.9, 1.0))
         f.cadera((0, -0.02, 0.50 + 0.37 * s))
         f.mover("pie.L", (0.16, 0.42, 0.62 + 0.37 * s))
@@ -569,8 +597,8 @@ class RemoEnPolea:
         equipo.tensar(self.cable, self.polea, (0, avance - 0.06, altura + 0.02))
         for lado, signo in (("L", 1), ("R", -1)):
             f.mover(f"codo.{lado}", (signo * (0.75 - 0.35 * s), 0.1 + 0.9 * s, 0.6))
-            f.mover(f"mano.{lado}", (signo * 0.06, avance, altura))
             f.girar_objetivo(f"mano.{lado}", (0, 0, 0))
+            f.agarrar(lado, (signo * 0.06, avance, altura))
         return [self.asa]
 
 
@@ -608,32 +636,34 @@ class GemeloDePie:
 class Prensa:
     clave = "prensa"
     nombre = "Prensa"
-    camara = ((2.5, -2.3, 1.35), (0, -0.25, 0.70), 50)
-    centro_luz = (0, -0.2, 0.8)
-    centro_icono = (0, -0.25, 0.72)
+    camara = ((3.4, -0.9, 1.35), (0, -0.10, 0.78), 46)
+    centro_luz = (0, -0.1, 0.9)
+    centro_icono = (0, -0.10, 0.80)
 
-    ALTO = 0.45
+    # Dirección del raíl: 45 grados hacia delante y hacia arriba.
+    RAIL = Vector((0, -math.sqrt(0.5), math.sqrt(0.5)))
+    CADERA = Vector((0, 0.34, 0.47))
 
     def montar(self, f):
-        _, self.plataforma = equipo.prensa(alto_asiento=self.ALTO, pos=(0, 0.1, 0))
-        f.orientar(rot=(-18, 0, 0), cadera_en=(0, 0.10, self.ALTO + 0.08))
-        f.agarre("L", 0.7); f.agarre("R", 0.7)
+        _, self.carro = equipo.prensa()
+        f.orientar(rot=(-46, 0, 0), cadera_en=tuple(self.CADERA))
+        f.agarre("L", 0.8); f.agarre("R", 0.8)
 
     def pose(self, f, t):
         """t = 0 con las rodillas dobladas, t = 1 con las piernas estiradas."""
         s = suave(t)
-        avance = -0.52 - 0.40 * s
-        altura = 0.70
+        recorrido = 0.60 + 0.33 * s
+        pies = self.CADERA + self.RAIL * recorrido
         for lado, signo in (("L", 1), ("R", -1)):
-            f.mover(f"pie.{lado}", (signo * 0.17, avance, altura))
-            f.girar_objetivo(f"pie.{lado}", (74, 0, 0))
-            f.mover(f"rodilla.{lado}", (signo * 0.9, -0.9, 1.9))
-            # Las manos agarran los laterales del asiento.
-            f.mover(f"mano.{lado}", (signo * 0.30, 0.16, self.ALTO + 0.06))
-            f.girar_objetivo(f"mano.{lado}", (0, 0, 0))
+            f.mover(f"pie.{lado}", (signo * 0.17, pies.y, pies.z))
+            f.girar_objetivo(f"pie.{lado}", (-50, 0, 0))
+            f.mover(f"rodilla.{lado}", (signo * 1.0, -0.6, 1.9))
+            # Las manos van a los asideros del asiento.
+            f.mover(f"mano.{lado}", (signo * 0.33, 0.42, 0.44))
+            f.girar_objetivo(f"mano.{lado}", (0, signo * -80, 0))
             f.mover(f"codo.{lado}", (signo * 1.1, 0.9, 0.5))
-        # La plataforma acompaña a los pies (la prensa es la que se mueve).
-        self.plataforma.location = (0, avance - 0.1 - 0.06, altura - 0.21)
+        # El carro acompaña a los pies: la plataforma es la que se mueve.
+        self.carro.location = pies + self.RAIL * 0.06
         return []
 
 
@@ -738,8 +768,8 @@ class MaquinaPecho:
         altura = 1.06
         for lado, signo in (("L", 1), ("R", -1)):
             f.mover(f"codo.{lado}", (signo * 1.3, 0.5 + 0.4 * s, 0.75))
-            f.mover(f"mano.{lado}", (signo * ancho, avance, altura))
             f.girar_objetivo(f"mano.{lado}", (0, 0, 0))
+            f.agarrar(lado, (signo * ancho, avance, altura))
             self.agarres[lado].location = (signo * ancho, avance, altura)
         return list(self.agarres.values())
 
@@ -773,9 +803,13 @@ class HipThrust:
         altura = 0.34 + 0.24 * s
         self.barra.location = (0, -0.30, altura)
         for lado, signo in (("L", 1), ("R", -1)):
-            f.mover(f"mano.{lado}", (signo * 0.30, -0.30, altura + 0.02))
             f.girar_objetivo(f"mano.{lado}", (0, signo * -85, 0))
+            f.agarrar(lado, (signo * 0.30, -0.30, altura + 0.02))
             f.mover(f"codo.{lado}", (signo * 0.9, 0.2, 1.2))
+        # La barra se cuelga de los puños ya resueltos: pedirle una altura
+        # fija la deja flotando en cuanto el brazo no llega hasta ahí.
+        izq, der = f.puno("L"), f.puno("R")
+        self.barra.location = (izq + der) / 2
         return [self.barra]
 
 
@@ -809,7 +843,7 @@ class RuedaAbdominal:
             f.mover(f"codo.{lado}", (signo * 0.9, 0.2, 1.3))
         # La rueda se coloca donde quedan las palmas resueltas por la IK: si
         # pidiera la posición teórica, se iría sola cuando el brazo no llega.
-        izq, der = f.palma("L"), f.palma("R")
+        izq, der = f.puno("L"), f.puno("R")
         self.rueda.location = ((izq.x + der.x) / 2, (izq.y + der.y) / 2, 0.095)
         return [self.rueda]
 
@@ -844,8 +878,8 @@ class ExtensionTriceps:
         equipo.tensar(self.cable, self.polea, (0, avance, altura + 0.20))
         for lado, signo in (("L", 1), ("R", -1)):
             f.mover(f"codo.{lado}", (signo * 0.62, 0.7, 0.85))
-            f.mover(f"mano.{lado}", (signo * (0.11 + 0.04 * s), avance, altura))
             f.girar_objetivo(f"mano.{lado}", (0, 0, 0))
+            f.agarrar(lado, (signo * (0.11 + 0.04 * s), avance, altura))
         return [self.cuerda]
 
 

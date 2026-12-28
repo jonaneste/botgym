@@ -1,7 +1,7 @@
 """Arma la figura con su rig de IK y la deja lista para posar."""
 import sys; sys.path.insert(0, "/home/user/trabajo2")
 import bpy, bmesh, math
-from mathutils import Vector, Euler
+from mathutils import Vector, Euler, Matrix
 import malla, figura, render
 
 BRAZO = {"L": "lowerarm02.L", "R": "lowerarm02.R"}
@@ -26,6 +26,7 @@ class Figura:
         figura.quitar_sueltos(self.cuerpo)
         figura.suavizar(self.cuerpo)
         self._pintar_pantalon()
+        self.pantalon = self._pantalon_malla()
         self.pelo = self._pelo()
         self.ojos = self._ojos()
         self._pintar_cejas()
@@ -65,10 +66,37 @@ class Figura:
             if not (abajo <= centro.z <= arriba) or abs(centro.x) > 0.22:
                 continue
             p.material_index = 1
-            es_cinturilla = centro.z > arriba - 0.035
+            es_cinturilla = False
             es_franja = abs(centro.x) > ancho_cadera - 0.022 and centro.z < arriba - 0.05
             if es_cinturilla or es_franja:
                 p.material_index = 2
+
+    def _pantalon_malla(self):
+        """Pantalón con grosor de verdad, encima de la piel ya pintada.
+
+        Pintado solo como material, la tela se leía como piel de otro color:
+        no había dobladillo ni sombra donde acaba. Esta malla sale de las
+        caras del propio cuerpo, así que lleva los mismos pesos y se deforma
+        igual; la piel pintada sigue debajo para que no asome nada."""
+        cadera = self.art["upperleg01.L____head"].z
+        rodilla = self.art["lowerleg01.L____head"].z
+        arriba = cadera + 0.085
+        abajo = cadera - 0.62 * (cadera - rodilla)
+
+        def dentro(c):
+            return abajo <= c.z <= arriba and abs(c.x) <= 0.22
+
+        tela = self._malla_de_grupos(
+            "Pantalon", {"body"}, filtro=dentro,
+            material=render.material_tela(), grosor=0.011)
+
+        def cinturilla(c):
+            return arriba - 0.032 <= c.z <= arriba and abs(c.x) <= 0.22
+
+        banda = self._malla_de_grupos(
+            "Cinturilla", {"body"}, filtro=cinturilla,
+            material=render.material_banda(), grosor=0.013)
+        return [x for x in (tela, banda) if x]
 
     def _malla_de_grupos(self, nombre, grupos, filtro=None, material=None,
                          grosor=0.006, subdividir=True):
@@ -143,9 +171,22 @@ class Figura:
                 return c.z > coronilla - 0.062
             return c.z > coronilla - 0.105
 
-        return self._malla_de_grupos(
+        pelo = self._malla_de_grupos(
             "Pelo", {"body"}, filtro=craneo,
-            material=render.material_pelo(), grosor=0.007)
+            material=render.material_pelo(), grosor=0.008)
+        if pelo:
+            # El borde recto del casquete es lo que delataba el peinado de
+            # muñeco: un desplazamiento con ruido lo deja irregular.
+            tex = bpy.data.textures.new("RuidoPelo", "CLOUDS")
+            tex.noise_scale = 0.025
+            desp = pelo.modifiers.new("Mechones", "DISPLACE")
+            desp.texture = tex
+            desp.strength = 0.007
+            desp.mid_level = 0.45
+            # El desplazamiento va antes de suavizar, si no se come el ruido.
+            nombres = [x.name for x in pelo.modifiers]
+            pelo.modifiers.move(nombres.index("Mechones"), 1)
+        return pelo
 
     def _ojos(self):
         """Los globos oculares salen de la geometría de ayuda de los ojos."""
@@ -169,9 +210,9 @@ class Figura:
         malla = self.cuerpo.data
         for p in malla.polygons:
             c = sum((malla.vertices[i].co for i in p.vertices), Vector()) / len(p.vertices)
-            if (alto_ojo - 0.010 < c.z < alto_ojo + 0.004
-                    and c.y < frente_ojo + 0.020
-                    and 0.013 < abs(c.x) < max(xs) + 0.004):
+            if (alto_ojo - 0.008 < c.z < alto_ojo + 0.002
+                    and c.y < frente_ojo + 0.016
+                    and 0.016 < abs(c.x) < max(xs) + 0.002):
                 p.material_index = indice_pelo
 
     def _zapatillas(self):
@@ -305,6 +346,19 @@ class Figura:
         así que los pies y las manos siguen clavados donde se los pusiera."""
         self.arm.location = Vector(desplazamiento)
 
+    def vida(self, t):
+        """Balanceo y respiración: milímetros, pero quitan el aire de maniquí.
+
+        Se aplica después de la pose y desplaza el cuerpo entero. Como los
+        pies están clavados en el mundo por la IK, el cuerpo se mueve contra
+        ellos y sale solo el cambio de peso. Las dos ondas son periódicas en
+        el bucle, si no el vídeo daría un salto al repetirse."""
+        vaiven = 0.0045 * math.sin(2 * math.pi * t)
+        aliento = 0.0045 * math.sin(4 * math.pi * t + 0.7)
+        self.arm.matrix_world = (
+            Matrix.Translation((vaiven, 0.0015 * aliento, aliento))
+            @ self.arm.matrix_world)
+
     def orientar(self, rot=(0, 0, 0), pos=(0, 0, 0), cadera_en=None):
         """Gira y traslada el cuerpo entero arrastrando los objetivos de IK.
 
@@ -339,6 +393,29 @@ class Figura:
                 self.girar(hueso, (0, 0, grados * 0.55))
             else:
                 self.girar(hueso, (0, 0, grados))
+
+    def puno(self, lado):
+        """Centro del hueco que deja el puño cerrado: por ahí pasa la barra.
+
+        El objetivo de IK de la mano es la muñeca, y una barra puesta ahí
+        atraviesa la mano. El agarre de verdad cae unos nueve centímetros más
+        allá, donde los dedos cierran el círculo."""
+        bpy.context.view_layer.update()
+        huesos = self.arm.pose.bones
+        a = huesos["finger3-1." + lado].head
+        b = huesos["finger3-3." + lado].tail
+        return self.arm.matrix_world @ ((a + b) / 2)
+
+    def agarrar(self, lado, punto, vueltas=2):
+        """Coloca la mano para que el puño agarre `punto`.
+
+        Se resuelve a la inversa: se mueve el objetivo, se mira dónde ha
+        quedado el puño y se corrige. Dos pasadas bastan porque la mano apenas
+        cambia de orientación entre una y otra."""
+        objetivo = self.objetivos["mano." + lado]
+        objetivo.location = Vector(punto)
+        for _ in range(vueltas):
+            objetivo.location = objetivo.location + (Vector(punto) - self.puno(lado))
 
     def palma(self, lado):
         """Dónde ha quedado la palma después de resolver la IK.

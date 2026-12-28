@@ -32,12 +32,17 @@ def video(E, f, clave, ancho, alto, muestras):
     os.makedirs(f"{SALIDA}/{clave}", exist_ok=True)
     render.ajustes(ancho, alto, muestras)
     origen, centro = Vector(pos), Vector(mira)
+    # La pose se recalcula entera en cada fotograma, así que se parte siempre
+    # de la misma matriz: el balanceo de `vida` se sumaría sobre sí mismo.
+    pristina = f.arm.matrix_world.copy()
     for i in range(FOTOGRAMAS):
         # Acercamiento lento que vuelve a su sitio al cerrar el bucle: sin él
         # el vídeo parece una foto que se mueve por dentro.
         acerca = 1 - 0.035 * (1 - math.cos(2 * math.pi * i / FOTOGRAMAS)) / 2
         camara.location = centro + (origen - centro) * acerca
+        f.arm.matrix_world = pristina.copy()
         E.pose(f, recorrido(i))
+        f.vida(i / FOTOGRAMAS)
         f.ajustar_polos()
         render.pintar(f"{SALIDA}/{clave}/f{i:03d}.png")
     subprocess.run([
