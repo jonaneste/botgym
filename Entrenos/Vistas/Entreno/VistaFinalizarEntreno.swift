@@ -185,7 +185,7 @@ struct VistaFinalizarEntreno: View {
         switch batido.tipo {
         case .peso, .unRM: valor = Formato.peso(batido.valor)
         case .volumenSesion: valor = Formato.volumen(batido.valor)
-        case .tiempo: valor = "\(Int(batido.valor)) s"
+        case .tiempo: valor = TextoDuracion.sola(LimitesEntrada.entero(batido.valor))
         }
         guard let anterior = batido.anterior else {
             return "\(batido.tipo.nombre): \(valor) — el primero"
@@ -194,7 +194,7 @@ struct VistaFinalizarEntreno: View {
         switch batido.tipo {
         case .peso, .unRM: textoAnterior = Formato.peso(anterior)
         case .volumenSesion: textoAnterior = Formato.volumen(anterior)
-        case .tiempo: textoAnterior = "\(Int(anterior)) s"
+        case .tiempo: textoAnterior = TextoDuracion.sola(LimitesEntrada.entero(anterior))
         }
         return "\(batido.tipo.nombre): \(valor), antes \(textoAnterior)"
     }

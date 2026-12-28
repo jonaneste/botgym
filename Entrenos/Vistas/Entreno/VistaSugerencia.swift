@@ -23,7 +23,7 @@ struct VistaSugerencia: View {
         case .subirTiempo(let segundos):
             fila(
                 icono: "arrow.up.circle.fill",
-                titulo: "Sube a \(segundos) s",
+                titulo: "Sube a \(TextoDuracion.sola(segundos))",
                 accion: { controlador.aplicarSegundos(segundos, a: ejercicio) }
             )
 
