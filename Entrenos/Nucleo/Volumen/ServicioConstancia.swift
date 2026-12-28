@@ -106,3 +106,28 @@ public enum ServicioConstancia {
         return cuenta
     }
 }
+
+public extension ServicioConstancia {
+    /// Aviso cuando el objetivo de constancia se ha quedado corto respecto al
+    /// plan que hay cargado, o `nil` si cuadran.
+    ///
+    /// El objetivo lo pone el usuario una vez y se queda ahí. Al cargar un
+    /// plan nuevo con más días, la pantalla sigue diciendo «0/2» y da por
+    /// cumplida una semana en la que faltan dos entrenos: informa de lo
+    /// contrario de lo que pasa, que es peor que no informar.
+    ///
+    /// No se cambia el objetivo solo. Es una decisión del usuario, y puede
+    /// tener el suyo a propósito: un plan de cuatro días con un suelo de dos
+    /// es «voy cuando puedo, y dos es mi mínimo». Se dicen los dos números y
+    /// se señala dónde se cambia.
+    ///
+    /// Solo avisa cuando el plan pide **más**. Un plan de menos rutinas que el
+    /// suelo no es un desajuste: las rutinas se repiten dentro de la semana.
+    static func avisoDeObjetivoCorto(rutinasDelPlan: Int, sueloSemanal: Int) -> String? {
+        guard sueloSemanal > 0, rutinasDelPlan > sueloSemanal else { return nil }
+        let rutinas = rutinasDelPlan == 1 ? "1 rutina" : "\(rutinasDelPlan) rutinas"
+        let suelo = sueloSemanal == 1 ? "1 sesión" : "\(sueloSemanal) sesiones"
+        return "Tu plan tiene \(rutinas) y el objetivo está en \(suelo) por semana. "
+            + "Si quieres que la constancia cuente el plan entero, súbelo en Ajustes."
+    }
+}
