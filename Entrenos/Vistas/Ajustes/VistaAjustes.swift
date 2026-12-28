@@ -7,6 +7,10 @@ struct VistaAjustes: View {
     @State private var ajustes: Ajustes?
     @State private var mostrarMancuernas = false
     @State private var mostrarDiscos = false
+    /// `nil` mientras no se ha preguntado al sistema.
+    @State private var elSistemaDejaAvisar: Bool?
+    @Environment(\.openURL) private var abrirURL
+    @Environment(\.scenePhase) private var fase
 
     var body: some View {
         NavigationStack {
@@ -26,6 +30,13 @@ struct VistaAjustes: View {
             .onAppear {
                 if ajustes == nil { ajustes = Ajustes.cargar(en: contexto) }
             }
+            .task { await mirarSiElSistemaDejaAvisar() }
+            // Al volver de los Ajustes de iOS, donde se acaba de conceder o
+            // quitar el permiso. Sin esto la fila seguía diciendo lo de antes.
+            .onChange(of: fase) { _, nueva in
+                guard nueva == .active else { return }
+                Task { await mirarSiElSistemaDejaAvisar() }
+            }
             .onDisappear { try? contexto.save() }
             .sheet(isPresented: $mostrarDiscos) {
                 if let ajustes {
@@ -38,6 +49,10 @@ struct VistaAjustes: View {
                 }
             }
         }
+    }
+
+    private func mirarSiElSistemaDejaAvisar() async {
+        elSistemaDejaAvisar = await GestorNotificaciones.shared.puedeAvisar()
     }
 
     // MARK: - Secciones
@@ -127,10 +142,39 @@ struct VistaAjustes: View {
                 set: { nuevo in
                     ajustes.notificarFinDescanso = nuevo
                     if nuevo {
-                        Task { await GestorNotificaciones.shared.solicitarPermiso() }
+                        Task {
+                            await GestorNotificaciones.shared.solicitarPermiso()
+                            elSistemaDejaAvisar = await GestorNotificaciones.shared.puedeAvisar()
+                        }
                     }
                 }
             ))
+
+            // Un interruptor encendido que el sistema ignora es peor que uno
+            // apagado: se descansa mirando el techo esperando un aviso que no
+            // va a llegar. El permiso se quita desde los Ajustes de iOS sin
+            // que la app se entere, así que esto se pregunta cada vez que se
+            // vuelve a la pantalla.
+            if ajustes.notificarFinDescanso, elSistemaDejaAvisar == false {
+                Button {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        abrirURL(url)
+                    }
+                } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(Paleta.aviso)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("iOS no deja avisar")
+                                .font(.subheadline.weight(.medium))
+                            Text("El permiso está denegado, así que el aviso no sonará. Toca para abrirlo en los Ajustes de iOS.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+            }
 
             VStack(alignment: .leading, spacing: 8) {
                 Text("Descanso por defecto")
