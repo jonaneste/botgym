@@ -324,7 +324,7 @@ struct FilaCarrera: View {
                     if let pulso = carrera.pulsoMedio {
                         HStack(spacing: 3) {
                             Image(systemName: "heart.fill")
-                            Text("\(Int(pulso.rounded()))")
+                            Text("\(LimitesEntrada.entero(pulso))")
                         }
                     }
                 }
