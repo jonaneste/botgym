@@ -177,19 +177,46 @@ struct VistaProgreso: View {
         ServicioVolumen.porRegion(seriesSemanales)
     }
 
-    /// Pone los objetivos semanales a partir de las rutinas, una sola vez.
+    /// Pone los objetivos semanales a partir de las rutinas del plan de ahora.
     ///
     /// Sin objetivos, media pantalla no dice nada: ni ritmo, ni color, ni
     /// aviso de que vas corto. Y el número no se inventa, sale de lo que
     /// suman tus propias rutinas en una semana, así que es el que se cumple
     /// haciendo tu plan.
     ///
-    /// Una sola vez, con su marca guardada: quien los borra a propósito no
-    /// quiere encontrárselos de vuelta al entrar en Progreso.
+    /// **Del plan de ahora, no de todos a la vez.** Antes sumaba todas las
+    /// rutinas de la app, así que con dos planes cargados pedía las series de
+    /// los dos juntos: una semana entera al completo se quedaba a la mitad de
+    /// cada objetivo y el aviso de «vas corto» no se apagaba nunca.
+    ///
+    /// Y se rehacen al cambiar de plan, porque si no el plan viejo sigue
+    /// mandando para siempre. Lo que no se toca es lo que decidió una
+    /// persona: ni unos objetivos escritos a mano, ni unos borrados a
+    /// propósito.
     private func ponerObjetivosSiFaltan(_ ajustes: Ajustes) {
-        guard !ajustes.objetivosPuestosSolos, ajustes.objetivosSemanales.isEmpty else { return }
+        let repositorio = RepositorioEntrenos(contexto: contexto)
+        let carpetas = repositorio.carpetas()
+        let activa = ServicioRotacion.carpetaActiva(
+            carpetas: carpetas.map {
+                (nombre: $0.nombre, rutinas: $0.rutinasOrdenadas.map(\.nombre))
+            },
+            historial: repositorio.entrenosParaRotacion()
+        ) ?? ""
 
-        let rutinas = RepositorioEntrenos(contexto: contexto).rutinas()
+        if ajustes.objetivosSemanales.isEmpty {
+            // Vacíos y ya puestos una vez es que se borraron queriendo.
+            guard !ajustes.objetivosPuestosSolos else { return }
+        } else {
+            // Con objetivos puestos, solo se rehacen los que puso la app, y
+            // solo cuando el plan de ahora es otro.
+            guard ajustes.objetivosPuestosSolos,
+                  ajustes.objetivosDeLaCarpeta != activa else { return }
+        }
+
+        // Sin carpetas no hay plan que acotar: valen todas las rutinas.
+        let rutinas = activa.isEmpty
+            ? repositorio.rutinas()
+            : carpetas.first { $0.nombre == activa }?.rutinasOrdenadas ?? []
         let elementos = rutinas.flatMap { rutina in
             rutina.elementosOrdenados.compactMap { elemento -> ElementoPlanificado? in
                 guard let ejercicio = elemento.ejercicio else { return nil }
@@ -205,6 +232,7 @@ struct VistaProgreso: View {
 
         ajustes.objetivosSemanales = objetivos
         ajustes.objetivosPuestosSolos = true
+        ajustes.objetivosDeLaCarpeta = activa
         try? contexto.save()
     }
 

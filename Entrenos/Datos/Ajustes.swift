@@ -45,6 +45,15 @@ final class Ajustes {
     /// no quiere encontrárselos otra vez al abrir Progreso.
     var objetivosPuestosSolos: Bool = false
 
+    /// De qué carpeta salió ese cálculo.
+    ///
+    /// Sin esto, los objetivos se quedan clavados en el plan con el que se
+    /// pusieron. Al cargar un plan nuevo, el de antes sigue mandando y no hay
+    /// forma de salir de él salvo borrarlos a mano. Vacío en las instalaciones
+    /// de antes de este campo, que es justo lo que hace que se rehagan la
+    /// primera vez.
+    var objetivosDeLaCarpeta: String = ""
+
     /// Cómo te llamas, para el saludo de la pantalla de entrenar.
     ///
     /// Con valor por defecto y no vacío porque la app es de una sola persona:

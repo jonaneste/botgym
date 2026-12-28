@@ -134,6 +134,18 @@ struct RepositorioEntrenos {
         return (try? contexto.fetch(descriptor)) ?? []
     }
 
+    /// El historial que necesita la rotación para saber en qué plan estás.
+    ///
+    /// Vive aquí y no en cada pantalla porque tres sitios calculaban lo mismo
+    /// y basta con que uno se quede atrás para que dos pantallas digan que el
+    /// plan de ahora es otro.
+    func entrenosParaRotacion(limite: Int = 30) -> [EntrenoEnRotacion] {
+        entrenosFinalizados(limite: limite).compactMap { entreno in
+            guard let nombre = entreno.nombreRutinaOrigen, !nombre.isEmpty else { return nil }
+            return EntrenoEnRotacion(nombreRutina: nombre, fecha: entreno.fechaInicio)
+        }
+    }
+
     /// Todas las rutinas, estén en la carpeta que estén.
     func rutinas() -> [Rutina] {
         let descriptor = FetchDescriptor<Rutina>(
