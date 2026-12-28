@@ -242,11 +242,11 @@ struct VistaAjustes: View {
                     get: { ajustes.sesionesMinimasSemana },
                     set: { nuevo in
                         ajustes.sesionesMinimasSemana = nuevo
-                        // La semana completa nunca puede quedar por debajo del
-                        // mínimo: sería un listón más bajo que el suelo.
-                        if ajustes.sesionesSemanaCompleta > 0,
-                           ajustes.sesionesSemanaCompleta < nuevo {
-                            ajustes.sesionesSemanaCompleta = nuevo
+                        // Si el mínimo alcanza a la semana completa, el segundo
+                        // número deja de distinguir nada y se apaga. La fila
+                        // pasa a decir «igual que el mínimo», que es la verdad.
+                        if ajustes.sesionesSemanaCompleta <= nuevo {
+                            ajustes.sesionesSemanaCompleta = 0
                         }
                     }
                 ),
@@ -258,7 +258,18 @@ struct VistaAjustes: View {
                     : "Semana completa: igual que el mínimo",
                 value: Binding(
                     get: { ajustes.sesionesSemanaCompleta },
-                    set: { ajustes.sesionesSemanaCompleta = $0 }
+                    set: { nuevo in
+                        // Solo hay dos cosas que decir: apagado, o un número
+                        // por encima del mínimo. Un valor intermedio no
+                        // significaría nada, así que el paso se los salta en
+                        // vez de dejar elegir algo que la app luego ignora.
+                        let suelo = ajustes.sesionesMinimasSemana
+                        if nuevo > ajustes.sesionesSemanaCompleta {
+                            ajustes.sesionesSemanaCompleta = max(nuevo, suelo + 1)
+                        } else {
+                            ajustes.sesionesSemanaCompleta = nuevo <= suelo ? 0 : nuevo
+                        }
+                    }
                 ),
                 in: 0...7
             )
