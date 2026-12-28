@@ -39,14 +39,17 @@ public struct ObjetivoEjercicio: Codable, Hashable, Sendable {
     /// Suelo del rango.
     public var suelo: Int? { objetivoMin ?? objetivoMax }
 
-    /// Texto del rango tal y como se pinta en la app: "8-10", "15", "30-45 s".
+    /// Texto del rango tal y como se pinta en la app: "8-10", "15", "30-45 s",
+    /// "5-7 min".
     public func textoRango(tipo: TipoRegistro) -> String {
         guard let suelo else { return "libre" }
-        let unidad = tipo.esTiempo ? " s" : ""
-        if let tope, tope != suelo {
-            return "\(suelo)-\(tope)\(unidad)"
+        if tipo.esTiempo {
+            return TextoDuracion.rango(suelo, tope ?? suelo)
         }
-        return "\(suelo)\(unidad)"
+        if let tope, tope != suelo {
+            return "\(suelo)-\(tope)"
+        }
+        return "\(suelo)"
     }
 
     /// Texto del RIR objetivo: "RIR 2-3", "RIR 2" o cadena vacía si no hay.

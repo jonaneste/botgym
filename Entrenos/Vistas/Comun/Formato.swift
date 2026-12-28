@@ -172,7 +172,7 @@ enum Formato {
 
     static func resumenSerie(peso: Double, repeticiones: Int, segundos: Int?, tipo: TipoRegistro) -> String {
         if tipo.esTiempo {
-            let tiempo = "\(segundos ?? 0) s"
+            let tiempo = TextoDuracion.sola(segundos ?? 0)
             return peso > 0 ? "\(Formato.peso(peso)) × \(tiempo)" : tiempo
         }
         if peso > 0 {
