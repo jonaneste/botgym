@@ -27,6 +27,21 @@ struct VistaRutinas: View {
     var body: some View {
         NavigationStack {
             List {
+                // Con un entreno abierto todos los «Empezar» se apagan. Antes
+                // la única pista era la pastilla «En curso» de otra fila, que
+                // puede estar fuera de pantalla: lo que se veía eran cuatro
+                // botones grises y ninguna razón.
+                if controlador.hayEntrenoActivo {
+                    Section {
+                        Label(
+                            "Tienes un entreno a medias. Termínalo o descártalo para empezar otro.",
+                            systemImage: "figure.strengthtraining.traditional"
+                        )
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    }
+                }
+
                 ForEach(carpetas) { carpeta in
                     Section {
                         ForEach(carpeta.rutinasOrdenadas) { rutina in

@@ -13,6 +13,9 @@ struct VistaEntrenoEnCurso: View {
     @State private var mostrarFinalizar = false
     @State private var mostrarDescartar = false
     @State private var ejercicioAEditar: EjercicioEntreno?
+    /// El peso con el que abrir la calculadora de discos. Se guarda el peso y
+    /// no el ejercicio porque la hoja no toca la serie: solo reparte.
+    @State private var pesoParaDiscos: Double?
 
     @Environment(\.dynamicTypeSize) private var tamañoTexto
 
@@ -68,6 +71,13 @@ struct VistaEntrenoEnCurso: View {
         }
         .sheet(item: $ejercicioAEditar) { ejercicio in
             VistaEditarObjetivoEjercicio(ejercicio: ejercicio)
+        }
+        .sheet(item: Binding(
+            get: { pesoParaDiscos.map(PesoIdentificable.init) },
+            set: { pesoParaDiscos = $0?.kg }
+        )) { peso in
+            VistaDiscosBarra(calculadora: ajustes.calculadoraDiscos, pesoInicial: peso.kg)
+                .presentationDetents([.medium, .large])
         }
         .confirmationDialog(
             "¿Descartar este entreno?",
@@ -359,6 +369,15 @@ struct VistaEntrenoEnCurso: View {
                     } label: {
                         Label("Añadir serie", systemImage: "plus")
                     }
+                    // Solo en barra: para una polea o una máquina no hay
+                    // discos que repartir, y ofrecerlo sería ruido.
+                    if esDeBarra(ejercicio) {
+                        Button {
+                            pesoParaDiscos = pesoParaRepartir(ejercicio)
+                        } label: {
+                            Label("Discos de la barra", systemImage: "circle.circle")
+                        }
+                    }
                     Button(role: .destructive) {
                         controlador.quitarEjercicio(ejercicio)
                     } label: {
@@ -492,6 +511,25 @@ struct VistaEntrenoEnCurso: View {
 
     /// Casa la serie actual con la misma serie de la sesión anterior.
     /// Si la anterior tuvo menos series, se usa la última.
+    /// Si el ejercicio se hace con barra. Se mira en el catálogo, porque
+    /// `EjercicioEntreno` denormaliza el id pero no el material.
+    private func esDeBarra(_ ejercicio: EjercicioEntreno) -> Bool {
+        let id = ejercicio.idEjercicio
+        var descriptor = FetchDescriptor<Ejercicio>(
+            predicate: #Predicate<Ejercicio> { $0.idPublico == id }
+        )
+        descriptor.fetchLimit = 1
+        return (try? contexto.fetch(descriptor))?.first?.material == .barra
+    }
+
+    /// El peso con el que abrir la calculadora: el de la última serie que
+    /// lleve uno, y si ninguna lo lleva, la barra sola, que es por donde se
+    /// empieza a montar.
+    private func pesoParaRepartir(_ ejercicio: EjercicioEntreno) -> Double {
+        let conPeso = ejercicio.seriesOrdenadas.last { $0.peso > 0 }
+        return conPeso?.peso ?? ajustes.pesoBarra
+    }
+
     private func serieAnterior(para serie: SerieRegistrada, en previas: [SerieValor]) -> SerieValor? {
         guard !previas.isEmpty else { return nil }
         if serie.orden < previas.count { return previas[serie.orden] }

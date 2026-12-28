@@ -6,6 +6,7 @@ struct VistaAjustes: View {
     @Environment(\.modelContext) private var contexto
     @State private var ajustes: Ajustes?
     @State private var mostrarMancuernas = false
+    @State private var mostrarDiscos = false
 
     var body: some View {
         NavigationStack {
@@ -25,6 +26,11 @@ struct VistaAjustes: View {
                 if ajustes == nil { ajustes = Ajustes.cargar(en: contexto) }
             }
             .onDisappear { try? contexto.save() }
+            .sheet(isPresented: $mostrarDiscos) {
+                if let ajustes {
+                    VistaDiscos(ajustes: ajustes)
+                }
+            }
             .sheet(isPresented: $mostrarMancuernas) {
                 if let ajustes {
                     VistaMancuernas(ajustes: ajustes)
@@ -163,6 +169,21 @@ struct VistaAjustes: View {
                 ),
                 in: 1...30
             )
+
+            Button {
+                mostrarDiscos = true
+            } label: {
+                HStack {
+                    Text("Barra y discos")
+                        .foregroundStyle(.primary)
+                    Spacer()
+                    Text(Formato.peso(ajustes.pesoBarra))
+                        .foregroundStyle(.secondary)
+                    Image(systemName: "chevron.right")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                }
+            }
 
             Button {
                 mostrarMancuernas = true
@@ -314,5 +335,98 @@ struct VistaMancuernas: View {
         var lista = ajustes.mancuernasDisponibles
         lista.remove(atOffsets: indices)
         ajustes.mancuernasDisponibles = lista
+    }
+}
+
+/// La barra y los discos del gimnasio.
+///
+/// Hermana de `VistaMancuernas`, y por el mismo motivo: la progresión y el
+/// reparto de discos no pueden inventarse qué material hay. Un disco de 1,25
+/// que el gimnasio no tiene convierte un peso montable en uno imposible.
+struct VistaDiscos: View {
+    let ajustes: Ajustes
+
+    @Environment(\.dismiss) private var cerrar
+    @State private var nuevoPeso: Double = 0
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    HStack {
+                        CampoDecimal(marcador: "kg", valor: Binding(
+                            get: { ajustes.pesoBarra },
+                            set: { ajustes.pesoBarra = LimitesEntrada.peso($0) }
+                        ))
+                        .anchoDeCampoDePeso(80)
+                        .padding(.vertical, 8)
+                        .background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 8))
+                        Spacer()
+                        ForEach([20.0, 15.0, 10.0], id: \.self) { atajo in
+                            Button(Formato.peso(atajo, conUnidad: false)) {
+                                ajustes.pesoBarra = atajo
+                            }
+                            .font(.subheadline.weight(ajustes.pesoBarra == atajo ? .semibold : .regular))
+                            .buttonStyle(.bordered)
+                        }
+                    }
+                } header: {
+                    Text("Lo que pesa la barra")
+                } footer: {
+                    Text("La olímpica son 20 kg. Las cortas y las de hex pesan menos, y eso cambia todos los repartos.")
+                }
+
+                Section {
+                    HStack {
+                        CampoDecimal(marcador: "kg", valor: $nuevoPeso)
+                            .anchoDeCampoDePeso(80)
+                            .padding(.vertical, 8)
+                            .background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 8))
+                        Spacer()
+                        Button("Añadir") { añadir() }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(nuevoPeso <= 0)
+                    }
+                } footer: {
+                    Text("Un disco por tamaño, no por unidad: de cada uno se da por hecho que hay un par.")
+                }
+
+                Section("Discos") {
+                    if ajustes.discosDisponibles.isEmpty {
+                        Text("Sin discos no se puede repartir ningún peso.")
+                            .font(.subheadline)
+                            .foregroundStyle(Paleta.aviso)
+                    }
+                    ForEach(ajustes.discosDisponibles, id: \.self) { peso in
+                        Text(Formato.peso(peso))
+                            .font(.system(.body, design: .rounded))
+                    }
+                    .onDelete(perform: borrar)
+                }
+            }
+            .navigationTitle("Barra y discos")
+            .navigationBarTitleDisplayMode(.inline)
+            .conBotonHecho()
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Hecho") { cerrar() }.fontWeight(.semibold)
+                }
+            }
+        }
+    }
+
+    private func añadir() {
+        let limpio = LimitesEntrada.peso(nuevoPeso)
+        guard limpio > 0, !ajustes.discosDisponibles.contains(limpio) else { return }
+        // De mayor a menor, que es el orden en que se cargan y en que los
+        // recorre la calculadora.
+        ajustes.discosDisponibles = (ajustes.discosDisponibles + [limpio]).sorted(by: >)
+        nuevoPeso = 0
+    }
+
+    private func borrar(_ indices: IndexSet) {
+        var lista = ajustes.discosDisponibles
+        lista.remove(atOffsets: indices)
+        ajustes.discosDisponibles = lista
     }
 }

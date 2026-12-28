@@ -151,6 +151,13 @@ public struct AjustesExportados: Codable, Equatable, Sendable {
     public var incrementoTiempo: Int
     /// Pesos de mancuerna disponibles, en kg y ordenados.
     public var mancuernasDisponibles: [Double]
+    /// Lo que pesa la barra, en kg.
+    ///
+    /// Va con los discos y no suelto: sin los dos, quien aconseja no sabe qué
+    /// pesos se pueden montar de verdad y puede proponer un 61 que no existe.
+    public var pesoBarra: Double?
+    /// Discos del gimnasio, en kg, uno por tamaño y de mayor a menor.
+    public var discosDisponibles: [Double]?
     public var rirPorDefectoMin: Int
     public var rirPorDefectoMax: Int
     public var descansoPorDefectoSegundos: Int
@@ -170,6 +177,8 @@ public struct AjustesExportados: Codable, Equatable, Sendable {
         incrementoMaquina: Double,
         incrementoTiempo: Int,
         mancuernasDisponibles: [Double],
+        pesoBarra: Double? = nil,
+        discosDisponibles: [Double]? = nil,
         rirPorDefectoMin: Int,
         rirPorDefectoMax: Int,
         descansoPorDefectoSegundos: Int,
@@ -183,6 +192,8 @@ public struct AjustesExportados: Codable, Equatable, Sendable {
         self.incrementoMaquina = incrementoMaquina
         self.incrementoTiempo = incrementoTiempo
         self.mancuernasDisponibles = mancuernasDisponibles.sorted()
+        self.pesoBarra = pesoBarra
+        self.discosDisponibles = discosDisponibles?.sorted(by: >)
         self.rirPorDefectoMin = rirPorDefectoMin
         self.rirPorDefectoMax = rirPorDefectoMax
         self.descansoPorDefectoSegundos = descansoPorDefectoSegundos
