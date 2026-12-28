@@ -19,6 +19,12 @@ struct VistaRutinas: View {
     /// Se guarda el nombre y no la rutina: el plan se escribe fuera de la app
     /// y solo conoce nombres, igual que en `DiaPlanValor.nombreRutina`.
     @State private var rutinaDeHoy: Rutina?
+    /// Carpeta de la que la pantalla de inicio saca «Hoy toca».
+    ///
+    /// Con dos planes cargados a la vez, las carpetas se ven iguales y nada
+    /// decía de cuál sale lo que se propone. Marcarla evita la pregunta de
+    /// por qué propone de una y no de la otra.
+    @State private var nombreCarpetaActiva: String?
 
     private var rutinasSueltas: [Rutina] {
         todasLasRutinas.filter { $0.carpeta == nil }
@@ -56,6 +62,12 @@ struct VistaRutinas: View {
                     } header: {
                         HStack {
                             Label(carpeta.nombre, systemImage: "folder")
+                            if esLaCarpetaActiva(carpeta) {
+                                Text("Hoy toca de aquí")
+                                    .font(.caption2)
+                                    .foregroundStyle(Paleta.acento)
+                                    .textCase(nil)
+                            }
                             Spacer()
                             Text("\(carpeta.rutinas.count)")
                                 .foregroundStyle(.secondary)
@@ -98,7 +110,18 @@ struct VistaRutinas: View {
                 }
             }
             .navigationTitle("Rutinas")
-            .onAppear(perform: buscarLaDeHoy)
+            .onAppear {
+                buscarLaDeHoy()
+                buscarLaCarpetaActiva()
+            }
+            // Y al cambiar los datos: `onAppear` no vuelve a dispararse al
+            // cerrar una hoja, así que crear una carpeta o mover una rutina
+            // dejaba la marca donde estaba.
+            .onChange(of: carpetas.count) { _, _ in buscarLaCarpetaActiva() }
+            .onChange(of: todasLasRutinas.count) { _, _ in
+                buscarLaDeHoy()
+                buscarLaCarpetaActiva()
+            }
             .sheet(item: $rutinaAEditar) { rutina in
                 VistaEditorRutina(rutina: rutina)
             }
@@ -224,6 +247,26 @@ struct VistaRutinas: View {
             return
         }
         rutinaDeHoy = Rutina.buscar(nombre: nombre, en: todasLasRutinas)
+    }
+
+    /// Con una sola carpeta no hay nada que distinguir, y marcarla sería
+    /// ruido: la marca solo existe para desempatar.
+    private func esLaCarpetaActiva(_ carpeta: CarpetaRutinas) -> Bool {
+        guard carpetas.filter({ !$0.rutinas.isEmpty }).count > 1 else { return false }
+        return carpeta.nombre == nombreCarpetaActiva
+    }
+
+    /// El mismo cálculo que hace la pantalla de inicio, para que las dos
+    /// pantallas no puedan decir cosas distintas.
+    private func buscarLaCarpetaActiva() {
+        let repositorio = RepositorioEntrenos(contexto: contexto)
+        nombreCarpetaActiva = ServicioRotacion.carpetaActiva(
+            carpetas: carpetas.map {
+                (nombre: $0.nombre, rutinas: $0.rutinasEntrenables.map(\.nombre))
+            },
+            historial: repositorio.entrenosParaRotacion(),
+            creadas: repositorio.fechasDeCarpetas()
+        )
     }
 
     /// La rutina de la que salió el entreno que está abierto ahora mismo.

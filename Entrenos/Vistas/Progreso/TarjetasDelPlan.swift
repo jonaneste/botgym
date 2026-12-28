@@ -35,6 +35,12 @@ struct TarjetaConstancia: View {
                 }
             }
 
+            if let textoDeSemana {
+                Text(textoDeSemana)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             HStack(spacing: 6) {
                 // Por la fecha de inicio de semana no: es única aquí, pero el
                 // `id` del propio tipo ya es esa fecha y así la fila no depende
@@ -58,6 +64,10 @@ struct TarjetaConstancia: View {
         )
     }
 
+    private var textoDeSemana: String? {
+        actual.flatMap(ServicioConstancia.textoDeSemana)
+    }
+
     private var cifraRacha: some View {
         CifraDestacada(
             valor: "\(racha)",
@@ -70,8 +80,13 @@ struct TarjetaConstancia: View {
     /// distingue—, así que la semana cumplida va rellena y la que no, hueca.
     private func puntoDe(_ semana: SemanaDeConstancia) -> some View {
         Group {
-            if semana.cumplida {
+            if semana.completa {
                 Circle().fill(Paleta.logrado)
+            } else if semana.cumplida {
+                // Cumplida pero no completa: relleno más claro, no hueco. El
+                // hueco es la semana que falló, y una semana al mínimo no
+                // falló nada.
+                Circle().fill(Paleta.logrado.opacity(0.45))
             } else if semana.enCurso {
                 Circle().strokeBorder(Paleta.acento, lineWidth: 2)
             } else if semana.sinDatos {

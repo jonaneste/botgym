@@ -137,6 +137,24 @@ final class Entreno {
         }
     }
 
+    /// Series marcadas a las que no se les escribió nada, y que por eso se
+    /// tiran al cerrar.
+    ///
+    /// Tirarlas es lo correcto: una serie sin cifras inflaría el recuento
+    /// semanal sin haber movido un kilo. Lo que no puede ser es tirarlas sin
+    /// decirlo, porque el camino natural **lleva** a dejarlas así: el
+    /// descanso arranca al marcar, así que uno marca nada más terminar la
+    /// serie y escribe mientras descansa. Si en ese momento suena el
+    /// teléfono, la serie se queda marcada y en blanco, y desaparecía del
+    /// historial sin un aviso.
+    var seriesMarcadasSinDatos: Int {
+        ejercicios.reduce(0) { suma, ejercicio in
+            suma + ejercicio.series.filter {
+                $0.completada && RevisionSerie.estaVacia($0.valor, tipo: ejercicio.tipoRegistro)
+            }.count
+        }
+    }
+
     /// Todas las series completadas, para alimentar récords y volumen.
     var seriesEfectivas: [SerieRegistrada] {
         ejercicios.flatMap { $0.series }.filter(\.esEfectiva)

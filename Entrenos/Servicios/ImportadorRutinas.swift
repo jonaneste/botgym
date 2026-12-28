@@ -230,8 +230,18 @@ struct ImportadorRutinas {
         let secundarios = def.gruposSecundarios.compactMap(GrupoMuscular.init(rawValue:))
         let material = def.material.flatMap(Material.init(rawValue:))
 
+        // La nota no manda ponerle grupo, porque no siempre lo tiene. El
+        // cardio y la movilidad no son de ningún grupo, y decirle al usuario
+        // que les ponga uno es pedirle que falsee su propio recuento: un
+        // calentamiento de siete minutos sumando series de core es
+        // exactamente lo que `sinClasificar` existe para evitar. Se dice la
+        // consecuencia y se deja decidir.
         let nota = grupo == nil
-            ? "Creado al importar SIN grupo muscular: ponle el suyo o no contará en las series semanales."
+            ? """
+              Creado al importar sin grupo muscular, así que no cuenta en las \
+              series semanales. Si es trabajo de fuerza, ponle el suyo; si es \
+              cardio o movilidad, déjalo como está.
+              """
             : "Creado al importar."
 
         return Ejercicio(

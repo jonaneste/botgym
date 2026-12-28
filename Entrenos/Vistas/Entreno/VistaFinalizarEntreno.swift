@@ -67,6 +67,28 @@ struct VistaFinalizarEntreno: View {
                     )
                 }
 
+                // Antes que nada lo que se va a perder, porque es lo único
+                // de esta pantalla que aún se puede arreglar: basta con
+                // cerrarla y escribir las cifras.
+                if entreno.seriesMarcadasSinDatos > 0 {
+                    Section {
+                        HStack(alignment: .top, spacing: 10) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .font(.title3)
+                                .foregroundStyle(Paleta.aviso)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(textoSeriesEnBlanco)
+                                    .font(.subheadline.weight(.semibold))
+                                Text("Una serie sin cifras no se guarda, porque sumaría al recuento de la semana sin haber movido un kilo. Cierra esto y escríbelas si aún te acuerdas.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding(.vertical, 2)
+                        .listRowBackground(Paleta.aviso.opacity(0.12))
+                    }
+                }
+
                 if let comparacion {
                     Section {
                         FilaComparacion(comparacion: comparacion)
@@ -180,12 +202,19 @@ struct VistaFinalizarEntreno: View {
         controlador.resumenRecords + recordsVolumen
     }
 
+    private var textoSeriesEnBlanco: String {
+        let cuantas = entreno.seriesMarcadasSinDatos
+        return cuantas == 1
+            ? "Una serie marcada se queda en blanco"
+            : "\(cuantas) series marcadas se quedan en blanco"
+    }
+
     private func textoRecord(_ batido: RecordBatido) -> String {
         let valor: String
         switch batido.tipo {
         case .peso, .unRM: valor = Formato.peso(batido.valor)
         case .volumenSesion: valor = Formato.volumen(batido.valor)
-        case .tiempo: valor = "\(Int(batido.valor)) s"
+        case .tiempo: valor = TextoDuracion.sola(LimitesEntrada.entero(batido.valor))
         }
         guard let anterior = batido.anterior else {
             return "\(batido.tipo.nombre): \(valor) — el primero"
@@ -194,7 +223,7 @@ struct VistaFinalizarEntreno: View {
         switch batido.tipo {
         case .peso, .unRM: textoAnterior = Formato.peso(anterior)
         case .volumenSesion: textoAnterior = Formato.volumen(anterior)
-        case .tiempo: textoAnterior = "\(Int(anterior)) s"
+        case .tiempo: textoAnterior = TextoDuracion.sola(LimitesEntrada.entero(anterior))
         }
         return "\(batido.tipo.nombre): \(valor), antes \(textoAnterior)"
     }

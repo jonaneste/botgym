@@ -11,17 +11,30 @@ final class GestorNotificaciones {
     static let shared = GestorNotificaciones()
 
     private let identificadorDescanso = "fin-descanso"
-    private var permisoConcedido = false
 
     private init() {}
 
     /// Pide permiso la primera vez. Da igual llamarlo varias veces.
-    func solicitarPermiso() async {
+    @discardableResult
+    func solicitarPermiso() async -> Bool {
         let centro = UNUserNotificationCenter.current()
         do {
-            permisoConcedido = try await centro.requestAuthorization(options: [.alert, .sound])
+            return try await centro.requestAuthorization(options: [.alert, .sound])
         } catch {
-            permisoConcedido = false
+            return false
+        }
+    }
+
+    /// Si el sistema deja avisar ahora mismo.
+    ///
+    /// Se pregunta al sistema y no se guarda una copia: el permiso se quita
+    /// desde los Ajustes de iOS sin que la app se entere, así que una copia
+    /// envejece y hace decir que todo va bien cuando ya no avisa.
+    func puedeAvisar() async -> Bool {
+        let estado = await UNUserNotificationCenter.current().notificationSettings()
+        switch estado.authorizationStatus {
+        case .authorized, .provisional, .ephemeral: return true
+        default: return false
         }
     }
 
@@ -48,6 +61,18 @@ final class GestorNotificaciones {
             trigger: disparador
         )
         try? await centro.add(peticion)
+    }
+
+    /// Como `programarFinDescanso`, pero dice si el sistema la aceptará.
+    ///
+    /// El alta fallaba en silencio con el permiso denegado: el interruptor
+    /// seguía encendido y el aviso no llegaba nunca. Quien lo llama tiene que
+    /// poder enterarse.
+    @discardableResult
+    func programarFinDescansoSiSePuede(en fecha: Date, nombreEjercicio: String) async -> Bool {
+        guard await puedeAvisar() else { return false }
+        await programarFinDescanso(en: fecha, nombreEjercicio: nombreEjercicio)
+        return true
     }
 
     func cancelarFinDescanso() async {

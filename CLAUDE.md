@@ -45,7 +45,9 @@ o que es infinito, **atrapa**: en Swift eso cierra la app y no se puede
 capturar. Los pesos los escribe el usuario a mano y el volumen es peso ×
 repeticiones, así que hereda cualquier valor absurdo. Usa
 `LimitesEntrada.entero(_:)`, y recorta la entrada en el campo con
-`LimitesEntrada.peso(_:)`.
+`LimitesEntrada.peso(_:)`. `Herramientas/verificar-enteros.py` marca las que
+quedan sin acotar; está verificado contra los siete sitios que lo incumplían
+cuando se añadió.
 
 **No mutes una relación de SwiftData mientras la iteras.** Copia a un `Array`
 ordenado primero y borra después. Al revés, el recorrido se corrompe a mitad.
@@ -92,6 +94,7 @@ swift test                              # tests del núcleo, sin simulador
 node mcp/prueba.mjs                     # protocolo y agregados del MCP
 ./Herramientas/verificar-nucleo.sh
 ./Herramientas/verificar-predicados.py
+./Herramientas/verificar-enteros.py
 ```
 
 **Sin Xcode, CI es el único compilador del proyecto.** El desarrollo se ha
@@ -150,8 +153,10 @@ alcanza:
 1. **Matar la app a mitad de una serie** y reabrirla: el entreno se tiene que
    reanudar con el temporizador de descanso contando bien.
 2. **Reabrir la app y pulsar «Volcar ahora»** en Datos: confirma que el permiso
-   de la carpeta sobrevive al reinicio. Ese arreglo se hizo leyendo código y no
-   se ha ejecutado nunca.
+   de la carpeta sobrevive al reinicio. Pasa en el simulador, y ahí no hace
+   falta iCloud: en el selector, **Explorar → En mi iPhone → Abrir**, sin
+   entrar en ninguna carpeta. En el iPhone queda comprobar que también vale
+   para una carpeta de iCloud Drive, que es la que usa el MCP.
 3. **La notificación de fin de descanso con la pantalla bloqueada.**
 4. Que las gráficas se lean en una pantalla de móvil y que el aviso de récord
    no tape la serie que acabas de marcar.

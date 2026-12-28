@@ -56,7 +56,7 @@ struct VistaDetalleEjercicio: View {
                         filaRecord("1RM estimado", Formato.peso(unRM), records.fechaMejorUnRM, "arrow.up.circle")
                     }
                     if let tiempo = records.mejorTiempo {
-                        filaRecord("Tiempo máximo", "\(tiempo) s", records.fechaMejorTiempo, "timer")
+                        filaRecord("Tiempo máximo", TextoDuracion.sola(tiempo), records.fechaMejorTiempo, "timer")
                     }
                     if let volumen = records.mejorVolumenSesion {
                         filaRecord("Mejor sesión", Formato.volumen(volumen), records.fechaMejorVolumen, "chart.bar.fill")

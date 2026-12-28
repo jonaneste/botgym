@@ -45,6 +45,15 @@ final class Ajustes {
     /// no quiere encontrárselos otra vez al abrir Progreso.
     var objetivosPuestosSolos: Bool = false
 
+    /// De qué carpeta salió ese cálculo.
+    ///
+    /// Sin esto, los objetivos se quedan clavados en el plan con el que se
+    /// pusieron. Al cargar un plan nuevo, el de antes sigue mandando y no hay
+    /// forma de salir de él salvo borrarlos a mano. Vacío en las instalaciones
+    /// de antes de este campo, que es justo lo que hace que se rehagan la
+    /// primera vez.
+    var objetivosDeLaCarpeta: String = ""
+
     /// Cómo te llamas, para el saludo de la pantalla de entrenar.
     ///
     /// Con valor por defecto y no vacío porque la app es de una sola persona:
@@ -90,6 +99,14 @@ final class Ajustes {
     /// no cumplida. Dos es el suelo con el que un plan de varias semanas sigue
     /// siendo un plan; 0 apaga el seguimiento.
     var sesionesMinimasSemana: Int = ServicioConstancia.sueloPorDefecto
+    /// Sesiones de una semana completa, cuando el plan tiene más días que el
+    /// suelo. 0 lo apaga, y entonces cumplir el suelo es completar la semana.
+    ///
+    /// Es un número aparte y no sustituye al suelo. El suelo se pone bajo a
+    /// propósito, para que una semana mala no rompa el plan; con un solo
+    /// número no se puede a la vez tener ese colchón y ver si se hizo el plan
+    /// entero.
+    var sesionesSemanaCompleta: Int = 0
     /// MET del entrenamiento de fuerza. 4,5 es una sesión de hipertrofia
     /// normal con descansos.
     var metFuerza: Double = EstimadorEnergia.metPorDefecto
