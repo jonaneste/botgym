@@ -291,28 +291,51 @@ def plataforma_gemelo(alto=0.16, pos=(0, 0, 0)):
     return vacio
 
 
-def prensa(alto_asiento=0.45, pos=(0, 0, 0)):
-    """Prensa sentada: asiento con respaldo y plataforma delante."""
+def prensa(pos=(0, 0, 0)):
+    """Prensa de 45 grados: respaldo tumbado, raíles y carro con discos.
+
+    La versión sentada no se reconocía. Lo que dice «prensa» de un vistazo es
+    el carro subiendo en diagonal con los discos puestos."""
     tapiz = render.material_mate((0.045, 0.05, 0.06, 1.0), 0.65)
     acero = render.material_metal((0.28, 0.3, 0.34, 1.0), 0.4)
+    goma = render.material_mate(GOMA, 0.8)
+    g = math.radians(45)
     vacio = bpy.data.objects.new("Prensa", None)
     bpy.context.collection.objects.link(vacio)
-    respaldo = caja("respaldo", (0.42, 0.62, 0.10), (0, 0.30, alto_asiento + 0.30), mat=tapiz)
-    respaldo.rotation_euler = (math.radians(74), 0, 0)
-    piezas = [
-        caja("asiento", (0.42, 0.52, 0.10), (0, 0.02, alto_asiento - 0.05), mat=tapiz),
-        respaldo,
-        caja("chasis", (0.22, 1.9, 0.12), (0, -0.55, 0.12), mat=acero),
-        caja("plataforma", (0.46, 0.08, 0.40), (0, -1.08, 0.50), mat=acero),
-        caja("pataAsiento", (0.3, 0.12, alto_asiento - 0.1),
-             (0, 0.12, (alto_asiento - 0.1) / 2), mat=acero),
-    ]
+
+    asiento = caja("asiento", (0.46, 0.44, 0.10), (0, 0.30, 0.36), mat=tapiz)
+    respaldo = caja("respaldo", (0.46, 0.92, 0.10), (0, 0.66, 0.66), mat=tapiz)
+    respaldo.rotation_euler = (math.radians(42), 0, 0)
+    piezas = [asiento, respaldo,
+              caja("cuna", (0.5, 0.5, 0.34), (0, 0.5, 0.17), mat=acero)]
+    # Solo el raíl del lado opuesto a la cámara: el de delante se cruzaba
+    # por encima de la figura y no se entendía nada.
+    for signo in (-1,):
+        rail = caja("rail", (0.07, 1.95, 0.07), (0, -0.25, 0.78), mat=acero)
+        rail.rotation_euler = (-g, 0, 0)
+        rail.location = (signo * 0.47, -0.25, 0.78)
+        piezas.append(rail)
+        piezas.append(caja("pata", (0.12, 0.5, 0.10), (signo * 0.47, -1.3, 0.05), mat=acero))
     for p in piezas:
         p.parent = vacio
+
+    # El carro va aparte: sube y baja por el raíl siguiendo a los pies.
+    carro = bpy.data.objects.new("Carro", None)
+    bpy.context.collection.objects.link(carro)
+    partes = [caja("plataforma", (0.62, 0.09, 0.52), (0, 0, 0), mat=acero)]
+    for signo in (1, -1):
+        partes.append(cilindro("eje", 0.03, 0.34, (signo * 0.38, 0.16, 0),
+                               eje="Y", mat=acero, vertices=12))
+        for k in range(2):
+            partes.append(cilindro("disco", 0.215 - 0.015 * k, 0.05,
+                                   (signo * 0.38, 0.16 + 0.07 + 0.06 * k, 0),
+                                   eje="Y", mat=goma, vertices=28))
+    for p in partes:
+        p.parent = carro
+    carro.rotation_euler = (-g, 0, 0)
+    carro.parent = vacio
     vacio.location = pos
-    # La plataforma se devuelve aparte porque en la prensa se mueve con los
-    # pies: dejarla quieta deja las piernas empujando el aire.
-    return vacio, piezas[3]
+    return vacio, carro
 
 
 def banco_femoral(alto=0.58, pos=(0, 0, 0)):
