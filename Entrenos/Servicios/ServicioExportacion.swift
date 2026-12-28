@@ -112,6 +112,8 @@ struct ServicioExportacion {
             incrementoMaquina: ajustes.incrementoMaquina,
             incrementoTiempo: ajustes.incrementoTiempo,
             mancuernasDisponibles: ajustes.mancuernasDisponibles,
+            pesoBarra: ajustes.pesoBarra,
+            discosDisponibles: ajustes.discosDisponibles,
             rirPorDefectoMin: ajustes.rirPorDefectoMin,
             rirPorDefectoMax: ajustes.rirPorDefectoMax,
             descansoPorDefectoSegundos: ajustes.descansoPorDefecto,

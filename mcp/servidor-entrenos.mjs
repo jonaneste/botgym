@@ -809,6 +809,10 @@ const EJECUTORES = {
         tiempoSegundos: a.incrementoTiempo,
       },
       mancuernasDisponiblesKg: a.mancuernasDisponibles || [],
+      // La barra y los discos, para no aconsejar un peso que no se puede
+      // montar: entre 60 y 62,5 no hay nada si el disco mas fino es de 1,25.
+      pesoBarraKg: a.pesoBarra ?? null,
+      discosDisponiblesKg: a.discosDisponibles || [],
       rirPorDefecto: { min: a.rirPorDefectoMin, max: a.rirPorDefectoMax },
       descansoPorDefectoSegundos: a.descansoPorDefectoSegundos,
       pesoCorporalKg: a.pesoCorporal ?? null,

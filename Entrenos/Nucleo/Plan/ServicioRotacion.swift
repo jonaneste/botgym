@@ -115,10 +115,19 @@ public enum ServicioRotacion {
 
     /// De qué carpeta hablar cuando hay varias.
     ///
-    /// La del último entreno terminado, y si no hay ninguno, la primera que
-    /// tenga rutinas. Sin esto, al tener el plan nuevo y el viejo a la vez la
-    /// pantalla de inicio proponía el que no tocaba, que es peor que no
-    /// proponer nada.
+    /// La del último entreno terminado. Sin esto, al tener el plan nuevo y el
+    /// viejo a la vez la pantalla de inicio proponía el que no tocaba, que es
+    /// peor que no proponer nada.
+    ///
+    /// Si el historial no casa con ninguna carpeta, gana **la última**, no la
+    /// primera. Pasa al cargar un plan nuevo cuando lo anterior se entrenó con
+    /// otros nombres: ahí la primera es la carpeta más vieja, justo la que
+    /// menos probable es que sea la de ahora, y la rotación se quedaba clavada
+    /// en el plan antiguo sin forma de salir, porque para salir había que
+    /// terminar un entreno del nuevo y el nuevo no se proponía nunca.
+    ///
+    /// Llega ordenada por `orden`, así que la última es la que se añadió
+    /// después.
     public static func carpetaActiva(
         carpetas: [(nombre: String, rutinas: [String])],
         historial: [EntrenoEnRotacion]
@@ -134,7 +143,7 @@ public enum ServicioRotacion {
                 return carpeta.nombre
             }
         }
-        return conRutinas[0].nombre
+        return conRutinas[conRutinas.count - 1].nombre
     }
 
     /// Índice de cada nombre, normalizado. Con un nombre repetido en la misma
