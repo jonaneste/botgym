@@ -17,6 +17,7 @@ struct VistaAjustes: View {
                     seccionDescanso(ajustes)
                     seccionProgresion(ajustes)
                     seccionObjetivos(ajustes)
+                    seccionConstancia(ajustes)
                     seccionDatos()
                     seccionAcerca()
                 }
@@ -228,6 +229,43 @@ struct VistaAjustes: View {
             Text("RIR por defecto")
         } footer: {
             Text("Se aplica a los ejercicios nuevos y a los que la rutina no fija un RIR propio.")
+        }
+    }
+
+    private func seccionConstancia(_ ajustes: Ajustes) -> some View {
+        Section {
+            Stepper(
+                ajustes.sesionesMinimasSemana > 0
+                    ? "Mínimo: \(ajustes.sesionesMinimasSemana) por semana"
+                    : "Mínimo: sin seguimiento",
+                value: Binding(
+                    get: { ajustes.sesionesMinimasSemana },
+                    set: { nuevo in
+                        ajustes.sesionesMinimasSemana = nuevo
+                        // La semana completa nunca puede quedar por debajo del
+                        // mínimo: sería un listón más bajo que el suelo.
+                        if ajustes.sesionesSemanaCompleta > 0,
+                           ajustes.sesionesSemanaCompleta < nuevo {
+                            ajustes.sesionesSemanaCompleta = nuevo
+                        }
+                    }
+                ),
+                in: 0...7
+            )
+            Stepper(
+                ajustes.sesionesSemanaCompleta > 0
+                    ? "Semana completa: \(ajustes.sesionesSemanaCompleta)"
+                    : "Semana completa: igual que el mínimo",
+                value: Binding(
+                    get: { ajustes.sesionesSemanaCompleta },
+                    set: { ajustes.sesionesSemanaCompleta = $0 }
+                ),
+                in: 0...7
+            )
+        } header: {
+            Text("Constancia")
+        } footer: {
+            Text("El mínimo es lo que no se baja ni en una semana mala, y por eso se pone bajo. La semana completa son los días del plan: sirve para ver la diferencia entre una semana al mínimo y el plan entero, sin que la semana al mínimo cuente como fallada.")
         }
     }
 

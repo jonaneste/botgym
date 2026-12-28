@@ -23,22 +23,43 @@ public struct SemanaDeConstancia: Equatable, Sendable, Identifiable {
     /// misma regla que en el peso, donde una semana sin pesajes se omite en
     /// vez de valer cero.
     public var sinDatos: Bool
+    /// Sesiones de una semana **completa**, cuando el plan tiene más días que
+    /// el suelo. `nil` si no se ha puesto.
+    ///
+    /// El suelo y la semana completa son dos cosas distintas y las dos
+    /// importan. El suelo es lo que no se baja ni en una semana mala, y por
+    /// eso se pone bajo a propósito; la semana completa es el plan entero. Con
+    /// un solo número hay que elegir: puesto en el suelo, una semana al
+    /// mínimo se pinta igual que el plan entero y no se distingue; puesto en
+    /// el plan entero, una semana mala sale en rojo y el suelo deja de servir
+    /// para lo único que servía.
+    public var objetivo: Int?
 
     public init(
         inicioSemana: Date,
         sesiones: Int,
         suelo: Int,
         enCurso: Bool = false,
-        sinDatos: Bool = false
+        sinDatos: Bool = false,
+        objetivo: Int? = nil
     ) {
         self.inicioSemana = inicioSemana
         self.sesiones = sesiones
         self.suelo = suelo
         self.enCurso = enCurso
         self.sinDatos = sinDatos
+        // Un objetivo que no supere al suelo no añade nada que pintar.
+        self.objetivo = objetivo.flatMap { $0 > suelo ? $0 : nil }
     }
 
     public var cumplida: Bool { sesiones >= suelo }
+
+    /// La semana entera, no solo el suelo. Sin objetivo puesto, cumplir es
+    /// completar: no hay un segundo listón que se pueda estar fallando.
+    public var completa: Bool {
+        guard let objetivo else { return cumplida }
+        return sesiones >= objetivo
+    }
 
     /// La semana está incumplida y ya no puede arreglarse. Es lo único que
     /// debería pintarse en rojo.
@@ -69,6 +90,7 @@ public enum ServicioConstancia {
         _ fechas: [Date],
         semanas: Int,
         suelo: Int = sueloPorDefecto,
+        objetivo: Int? = nil,
         hasta fecha: Date = Date(),
         calendario: Calendar = CalendarioEntrenos.es
     ) -> [SemanaDeConstancia] {
@@ -87,7 +109,8 @@ public enum ServicioConstancia {
                 sesiones: cuenta,
                 suelo: sueloValido,
                 enCurso: inicio == semanaEnCurso,
-                sinDatos: primera.map { $0 >= fin } ?? true
+                sinDatos: primera.map { $0 >= fin } ?? true,
+                objetivo: objetivo
             )
         }
     }
@@ -108,26 +131,18 @@ public enum ServicioConstancia {
 }
 
 public extension ServicioConstancia {
-    /// Aviso cuando el objetivo de constancia se ha quedado corto respecto al
-    /// plan que hay cargado, o `nil` si cuadran.
+    /// Línea que separa el suelo de la semana completa, o `nil` cuando no hay
+    /// dos listones que separar.
     ///
-    /// El objetivo lo pone el usuario una vez y se queda ahí. Al cargar un
-    /// plan nuevo con más días, la pantalla sigue diciendo «0/2» y da por
-    /// cumplida una semana en la que faltan dos entrenos: informa de lo
-    /// contrario de lo que pasa, que es peor que no informar.
-    ///
-    /// No se cambia el objetivo solo. Es una decisión del usuario, y puede
-    /// tener el suyo a propósito: un plan de cuatro días con un suelo de dos
-    /// es «voy cuando puedo, y dos es mi mínimo». Se dicen los dos números y
-    /// se señala dónde se cambia.
-    ///
-    /// Solo avisa cuando el plan pide **más**. Un plan de menos rutinas que el
-    /// suelo no es un desajuste: las rutinas se repiten dentro de la semana.
-    static func avisoDeObjetivoCorto(rutinasDelPlan: Int, sueloSemanal: Int) -> String? {
-        guard sueloSemanal > 0, rutinasDelPlan > sueloSemanal else { return nil }
-        let rutinas = rutinasDelPlan == 1 ? "1 rutina" : "\(rutinasDelPlan) rutinas"
-        let suelo = sueloSemanal == 1 ? "1 sesión" : "\(sueloSemanal) sesiones"
-        return "Tu plan tiene \(rutinas) y el objetivo está en \(suelo) por semana. "
-            + "Si quieres que la constancia cuente el plan entero, súbelo en Ajustes."
+    /// Llegar al suelo es cumplir, y se dice así. El suelo está puesto bajo a
+    /// propósito para que una semana mala no rompa el plan, de modo que una
+    /// semana al mínimo no es una semana corta: decirle «te faltan dos» a
+    /// quien hizo justo lo que su plan le pide como mínimo es reprocharle
+    /// haber acertado. El otro número se da como dato, no como deuda.
+    static func textoDeSemana(_ semana: SemanaDeConstancia) -> String? {
+        guard let objetivo = semana.objetivo else { return nil }
+        if semana.completa { return "Semana completa" }
+        if semana.cumplida { return "Mínimo cumplido. La semana completa son \(objetivo)." }
+        return "El mínimo son \(semana.suelo) y la semana completa, \(objetivo)."
     }
 }

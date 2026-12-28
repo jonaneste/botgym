@@ -11,7 +11,6 @@ struct VistaProgreso: View {
     @State private var tendenciaPorRegion: [SeriesDeSemanaYRegion] = []
     @State private var ejercicios: [(ejercicio: Ejercicio, ultimaVez: Date)] = []
     @State private var constancia: [SemanaDeConstancia] = []
-    @State private var avisoObjetivoCorto: String?
     @State private var tendenciaPeso = TendenciaPeso()
     @State private var busqueda = ""
     /// Se fija al recargar y no se lee en el cuerpo de la vista: así la lista
@@ -65,13 +64,7 @@ struct VistaProgreso: View {
                     } header: {
                         Text("Constancia")
                     } footer: {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Cuenta entrenos terminados. La semana en curso no se da por incumplida mientras todavía pueda llegar al mínimo.")
-                            if let avisoObjetivoCorto {
-                                Text(avisoObjetivoCorto)
-                                    .foregroundStyle(Paleta.aviso)
-                            }
-                        }
+                        Text("Cuenta entrenos terminados. La semana en curso no se da por incumplida mientras todavía pueda llegar al mínimo.")
                     }
                 }
 
@@ -248,44 +241,8 @@ struct VistaProgreso: View {
         constancia = cargados.sesionesMinimasSemana > 0
             ? repositorio.constancia(semanas: 8)
             : []
-        avisoObjetivoCorto = buscarDesajusteConElPlan(cargados)
         tendenciaPeso = RepositorioPeso(contexto: contexto)
             .tendencia(objetivoKg: cargados.objetivoPesoKg)
-    }
-
-    /// Cuántas rutinas tiene el plan que toca, contra el objetivo semanal.
-    ///
-    /// Se mira la carpeta activa y no el total de rutinas: con dos planes
-    /// cargados, el total son nueve rutinas y ninguna semana podría cumplirlo.
-    /// Sin carpetas, el plan son las rutinas sueltas.
-    private func buscarDesajusteConElPlan(_ ajustes: Ajustes) -> String? {
-        let repositorio = RepositorioEntrenos(contexto: contexto)
-        let carpetas = repositorio.carpetas().filter { !$0.rutinas.isEmpty }
-
-        let rutinasDelPlan: Int
-        if carpetas.isEmpty {
-            rutinasDelPlan = repositorio.rutinasSueltas().count
-        } else {
-            let historial = repositorio.entrenosFinalizados(limite: 30)
-                .compactMap { entreno -> EntrenoEnRotacion? in
-                    guard let nombre = entreno.nombreRutinaOrigen, !nombre.isEmpty else {
-                        return nil
-                    }
-                    return EntrenoEnRotacion(nombreRutina: nombre, fecha: entreno.fechaInicio)
-                }
-            let activa = ServicioRotacion.carpetaActiva(
-                carpetas: carpetas.map {
-                    (nombre: $0.nombre, rutinas: $0.rutinasOrdenadas.map(\.nombre))
-                },
-                historial: historial
-            )
-            rutinasDelPlan = carpetas.first { $0.nombre == activa }?.rutinas.count ?? 0
-        }
-
-        return ServicioConstancia.avisoDeObjetivoCorto(
-            rutinasDelPlan: rutinasDelPlan,
-            sueloSemanal: ajustes.sesionesMinimasSemana
-        )
     }
 }
 

@@ -90,6 +90,14 @@ final class Ajustes {
     /// no cumplida. Dos es el suelo con el que un plan de varias semanas sigue
     /// siendo un plan; 0 apaga el seguimiento.
     var sesionesMinimasSemana: Int = ServicioConstancia.sueloPorDefecto
+    /// Sesiones de una semana completa, cuando el plan tiene más días que el
+    /// suelo. 0 lo apaga, y entonces cumplir el suelo es completar la semana.
+    ///
+    /// Es un número aparte y no sustituye al suelo. El suelo se pone bajo a
+    /// propósito, para que una semana mala no rompa el plan; con un solo
+    /// número no se puede a la vez tener ese colchón y ver si se hizo el plan
+    /// entero.
+    var sesionesSemanaCompleta: Int = 0
     /// MET del entrenamiento de fuerza. 4,5 es una sesión de hipertrofia
     /// normal con descansos.
     var metFuerza: Double = EstimadorEnergia.metPorDefecto

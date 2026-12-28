@@ -173,7 +173,8 @@ struct RepositorioProgreso {
     /// Cuenta **entrenos terminados**, no series: un plan de varias semanas se
     /// cae por no ir, no por hacer pocas series un día.
     func constancia(semanas: Int, hasta fecha: Date = Date()) -> [SemanaDeConstancia] {
-        let suelo = Ajustes.cargar(en: contexto).sesionesMinimasSemana
+        let ajustes = Ajustes.cargar(en: contexto)
+        let suelo = ajustes.sesionesMinimasSemana
         // Se piden solo los entrenos de la ventana mirada, y no el historial
         // entero: con dos años dentro, contar cuatro semanas no tiene por qué
         // traerse todas las filas.
@@ -187,6 +188,7 @@ struct RepositorioProgreso {
             fechas,
             semanas: semanas,
             suelo: suelo,
+            objetivo: ajustes.sesionesSemanaCompleta,
             hasta: fecha
         )
     }
