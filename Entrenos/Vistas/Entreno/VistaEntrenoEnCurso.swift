@@ -298,7 +298,12 @@ struct VistaEntrenoEnCurso: View {
         // en vez de un objetivo.
         let colorSeries: Color = hechas >= ejercicio.seriesObjetivo ? Paleta.logrado : .secondary
         let series = "\(hechas)/\(ejercicio.seriesObjetivo)"
-        let descanso = "descanso \(Formato.descanso(ejercicio.descansoSegundos))"
+        // Un descanso de cero es «aquí no se descansa», no «descanso 0 s»: eso
+        // último parece un ajuste puesto a mano y mal. Pasa en todo el cardio
+        // y en los calentamientos, que encadenan sin parar.
+        let descanso = ejercicio.descansoSegundos > 0
+            ? "descanso \(Formato.descanso(ejercicio.descansoSegundos))"
+            : nil
 
         if tamañoTexto.isAccessibilitySize {
             VStack(alignment: .leading, spacing: 2) {
@@ -308,15 +313,19 @@ struct VistaEntrenoEnCurso: View {
                 Text(ejercicio.resumenObjetivo)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                Text(descanso)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                if let descanso {
+                    Text(descanso)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
         } else {
             HStack(spacing: 6) {
                 Pastilla(texto: series, color: colorSeries)
                 Pastilla(texto: ejercicio.resumenObjetivo, color: .secondary)
-                Pastilla(texto: descanso, color: .secondary)
+                if let descanso {
+                    Pastilla(texto: descanso, color: .secondary)
+                }
             }
         }
     }

@@ -462,9 +462,22 @@ public enum LectorRutinasJSON {
 
     /// JSON no distingue entre 3 y 3.0, así que un entero puede llegar como
     /// `Double`. Un decimal de verdad se rechaza.
+    ///
+    /// El rango se comprueba antes de convertir. `Int(unDouble)` que no cabe
+    /// en `Int64` **atrapa**, y eso cierra la app sin poder capturarlo: con
+    /// un `1e30` en un archivo de la carpeta, y como la importación corre
+    /// sola al arrancar, la app se cerraría en cada arranque y no habría
+    /// forma de salir desde dentro. Fuera de rango se devuelve `nil`, que el
+    /// lector ya trata como campo inválido y cuenta como archivo ilegible.
+    ///
+    /// Un infinito o un NaN no pasan el `numero == numero.rounded()`: NaN no
+    /// es igual a nada, e infinito sí lo pasa, así que lo para el rango.
     static func enteroDe(_ valor: Any) -> Int? {
         if let entero = valor as? Int { return entero }
-        if let numero = valor as? Double, numero == numero.rounded() { return Int(numero) }
+        if let numero = valor as? Double, numero == numero.rounded(),
+           numero >= -1e15, numero <= 1e15 {
+            return Int(numero)
+        }
         if let texto = valor as? String { return Int(texto.trimmingCharacters(in: .whitespaces)) }
         return nil
     }

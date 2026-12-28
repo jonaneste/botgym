@@ -177,18 +177,14 @@ struct VistaEntrenoInicio: View {
     /// entera en cada aparición de la pantalla. Treinta cubre de sobra varias
     /// rotaciones completas, incluso alternando dos carpetas.
     private func recalcularLoQueToca() {
-        let historial = RepositorioEntrenos(contexto: contexto)
-            .entrenosFinalizados(limite: 30)
-            .compactMap { entreno -> EntrenoEnRotacion? in
-                guard let nombre = entreno.nombreRutinaOrigen, !nombre.isEmpty else { return nil }
-                return EntrenoEnRotacion(nombreRutina: nombre, fecha: entreno.fechaInicio)
-            }
-
+        let repositorio = RepositorioEntrenos(contexto: contexto)
+        let historial = repositorio.entrenosParaRotacion()
         let activa = ServicioRotacion.carpetaActiva(
             carpetas: carpetas.map {
-                (nombre: $0.nombre, rutinas: $0.rutinasOrdenadas.map(\.nombre))
+                (nombre: $0.nombre, rutinas: $0.rutinasEntrenables.map(\.nombre))
             },
-            historial: historial
+            historial: historial,
+            creadas: repositorio.fechasDeCarpetas()
         )
         carpetaActiva = activa
 
@@ -199,7 +195,7 @@ struct VistaEntrenoInicio: View {
         }
 
         let siguiente = ServicioRotacion.siguiente(
-            rutinas: carpeta.rutinasOrdenadas.map(\.nombre),
+            rutinas: carpeta.rutinasEntrenables.map(\.nombre),
             historial: historial
         )
         toque = siguiente

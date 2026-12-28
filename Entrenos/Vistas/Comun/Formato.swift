@@ -172,12 +172,14 @@ enum Formato {
 
     static func resumenSerie(peso: Double, repeticiones: Int, segundos: Int?, tipo: TipoRegistro) -> String {
         if tipo.esTiempo {
-            let tiempo = "\(segundos ?? 0) s"
+            let tiempo = TextoDuracion.sola(segundos ?? 0)
             return peso > 0 ? "\(Formato.peso(peso)) × \(tiempo)" : tiempo
         }
         if peso > 0 {
             return "\(Formato.peso(peso)) × \(repeticiones)"
         }
-        return "× \(repeticiones)"
+        // Sin peso, el «×» se queda colgando sin nada que multiplicar, y una
+        // dominada legítima se lee igual que un peso que se olvidó escribir.
+        return "\(repeticiones) \(tipo.unidadCorta)"
     }
 }

@@ -49,6 +49,12 @@ struct GraficaSeriesSemanales: View {
         // color: con la paleta automática, el color de una región cambiaba
         // según qué otras regiones hubiera esa semana.
         .chartForegroundStyleScale(escalaDeColores)
+        // El eje abarca SIEMPRE las ocho semanas, no solo las que tienen
+        // barra. `porRegion` se salta las semanas a cero, así que sin esto
+        // desaparecían del eje y las semanas con algo quedaban pegadas unas a
+        // otras: una semana sin pisar el gimnasio se veía como si no hubiera
+        // existido, justo al lado de un rótulo que dice «media de 8 semanas».
+        .chartXScale(domain: dominioDeSemanas)
         .chartLegend(porRegion.isEmpty ? .hidden : .automatic)
         .chartXAxis {
             AxisMarks(values: .stride(by: .weekOfYear)) { valor in
@@ -80,6 +86,22 @@ struct GraficaSeriesSemanales: View {
     /// de borde a borde que no se lee como una barra. Con un ancho fijo, una
     /// semana sola se ve como lo que es.
     private var anchoDeBarra: CGFloat { 24 }
+
+    /// De la primera semana al final de la última, aunque no tengan barra.
+    ///
+    /// `datos` sí trae las ocho, con sus ceros, así que es de ahí de donde se
+    /// saca y no de `porRegion`.
+    private var dominioDeSemanas: ClosedRange<Date> {
+        let calendario = CalendarioEntrenos.es
+        guard let primera = datos.first?.inicioSemana,
+              let ultima = datos.last?.inicioSemana,
+              let fin = calendario.date(byAdding: .weekOfYear, value: 1, to: ultima)
+        else {
+            let hoy = Date()
+            return hoy...hoy
+        }
+        return primera...fin
+    }
 
     /// Cada región con su color, siempre el mismo.
     private var escalaDeColores: KeyValuePairs<String, Color> {

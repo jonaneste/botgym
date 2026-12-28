@@ -44,11 +44,25 @@ public struct Carrera: Codable, Equatable, Sendable, Identifiable {
 
     /// Ritmo como "5:12 /km".
     public var ritmoTexto: String? {
-        guard let ritmo = ritmoSegundosPorKm, ritmo.isFinite else { return nil }
+        guard let ritmo = ritmoSegundosPorKm, let texto = Carrera.textoDeRitmo(ritmo) else {
+            return nil
+        }
+        return "\(texto) /km"
+    }
+
+    /// "5:12" a partir de los segundos por kilómetro, o `nil` si no sale un
+    /// número que se pueda escribir.
+    ///
+    /// Vive aquí y no en la vista porque el ritmo medio de la semana se
+    /// pintaba con una copia de estas dos líneas que no comprobaba nada:
+    /// hacía `Int(unDouble)` a pelo, y eso atrapa.
+    public static func textoDeRitmo(_ segundosPorKm: Double) -> String? {
+        guard segundosPorKm.isFinite else { return nil }
         // Se redondea ANTES de dividir, no después: con 359,6 s/km, dividir
-        // primero da 5 minutos y 60 segundos, o sea "5:60 /km".
-        let total = LimitesEntrada.entero(ritmo)
-        return String(format: "%d:%02d /km", total / 60, total % 60)
+        // primero da 5 minutos y 60 segundos, o sea "5:60".
+        let total = LimitesEntrada.entero(segundosPorKm)
+        guard total >= 0 else { return nil }
+        return String(format: "%d:%02d", total / 60, total % 60)
     }
 
     /// Velocidad media en km/h.

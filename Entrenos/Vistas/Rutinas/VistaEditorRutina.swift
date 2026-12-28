@@ -118,7 +118,9 @@ struct VistaEditorRutina: View {
                     Text(elemento.ejercicio?.nombre ?? "Ejercicio borrado")
                         .font(.body)
                         .foregroundStyle(.primary)
-                    Text("\(elemento.resumenObjetivo) · \(Formato.descanso(elemento.descansoSegundos))")
+                    Text(elemento.descansoSegundos > 0
+                        ? "\(elemento.resumenObjetivo) · \(Formato.descanso(elemento.descansoSegundos))"
+                        : elemento.resumenObjetivo)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

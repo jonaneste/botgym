@@ -20,6 +20,7 @@ struct VistaDatos: View {
     @State private var pendientesDeSync = 0
     @State private var carpetaClaude: String?
     @State private var ultimaAuto: Date?
+    @State private var confirmarOlvidarCarpeta = false
 
     var body: some View {
         List {
@@ -130,12 +131,27 @@ struct VistaDatos: View {
                     Label("Volcar ahora", systemImage: "arrow.down.doc")
                 }
 
+                // Pregunta porque está pegado a «Volcar ahora», que es el que
+                // sí se pulsa, y recuperar el permiso obliga a volver a buscar
+                // la carpeta en el selector del sistema.
                 Button(role: .destructive) {
-                    ExportadorAutomatico.compartido.olvidarCarpeta()
-                    carpetaClaude = nil
-                    ultimaAuto = nil
+                    confirmarOlvidarCarpeta = true
                 } label: {
                     Label("Olvidar la carpeta", systemImage: "folder.badge.minus")
+                }
+                .confirmationDialog(
+                    "¿Olvidar la carpeta?",
+                    isPresented: $confirmarOlvidarCarpeta,
+                    titleVisibility: .visible
+                ) {
+                    Button("Olvidarla", role: .destructive) {
+                        ExportadorAutomatico.compartido.olvidarCarpeta()
+                        carpetaClaude = nil
+                        ultimaAuto = nil
+                    }
+                    Button("Cancelar", role: .cancel) {}
+                } message: {
+                    Text("La app dejará de escribir el entrenos.json, así que Claude se quedará con lo que ya hay. El archivo no se borra. Para volver, hay que elegir la carpeta otra vez.")
                 }
             } else {
                 Button {
@@ -353,7 +369,7 @@ struct VistaDatos: View {
                     met: EstimadorEnergia.metValido(ajustes.metFuerza)
                 ) {
                     Label(
-                        "Una sesión de 75 min saldría a \(Int(ejemplo)) kcal",
+                        "Una sesión de 75 min saldría a \(LimitesEntrada.entero(ejemplo)) kcal",
                         systemImage: "flame"
                     )
                     .font(.caption)
