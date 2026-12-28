@@ -128,13 +128,19 @@ struct FilaEjercicio: View {
             // eran del mismo azul de acento, así que una lista de cincuenta
             // ejercicios era cincuenta filas idénticas: el color es lo que
             // permite encontrar «el de pierna» sin leer.
-            Image(systemName: ejercicio.material.icono)
-                .font(.system(size: 16, weight: .semibold))
-                // Sobre su propio color al 16 %, el del sistema desaparece en
-                // claro igual que el texto.
-                .foregroundStyle(colorTexto)
-                .frame(width: 34, height: 34)
-                .background(color.opacity(0.16), in: .rect(cornerRadius: 10))
+            if FigurasEjercicio.icono(para: ejercicio.nombre) != nil {
+                // Los ejercicios con figura 3D se reconocen de un vistazo; los
+                // demás siguen con el símbolo del material.
+                IconoFiguraEjercicio(nombreEjercicio: ejercicio.nombre, color: color)
+            } else {
+                Image(systemName: ejercicio.material.icono)
+                    .font(.system(size: 16, weight: .semibold))
+                    // Sobre su propio color al 16 %, el del sistema desaparece
+                    // en claro igual que el texto.
+                    .foregroundStyle(colorTexto)
+                    .frame(width: 34, height: 34)
+                    .background(color.opacity(0.16), in: .rect(cornerRadius: 10))
+            }
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(ejercicio.nombre)

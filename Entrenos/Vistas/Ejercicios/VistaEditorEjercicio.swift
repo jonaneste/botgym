@@ -26,6 +26,14 @@ struct VistaEditorEjercicio: View {
     var body: some View {
         NavigationStack {
             Form {
+                if FigurasEjercicio.hayFigura(para: nombre) {
+                    Section {
+                        FiguraEjercicio(nombreEjercicio: nombre)
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                    }
+                }
+
                 Section("Nombre") {
                     TextField("Press banca con barra", text: $nombre)
                         .textInputAutocapitalization(.sentences)

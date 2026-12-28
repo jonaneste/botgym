@@ -16,6 +16,8 @@ struct VistaEntrenoEnCurso: View {
     /// El peso con el que abrir la calculadora de discos. Se guarda el peso y
     /// no el ejercicio porque la hoja no toca la serie: solo reparte.
     @State private var pesoParaDiscos: Double?
+    /// Ejercicio cuya figura 3D se está mirando a pantalla completa.
+    @State private var figuraAMirar: String?
 
     @Environment(\.dynamicTypeSize) private var tamañoTexto
 
@@ -71,6 +73,13 @@ struct VistaEntrenoEnCurso: View {
         }
         .sheet(item: $ejercicioAEditar) { ejercicio in
             VistaEditarObjetivoEjercicio(ejercicio: ejercicio)
+        }
+        .sheet(item: Binding(
+            get: { figuraAMirar.map(NombreIdentificable.init) },
+            set: { figuraAMirar = $0?.nombre }
+        )) { ficha in
+            VistaFiguraEnGrande(nombreEjercicio: ficha.nombre)
+                .presentationDetents([.medium])
         }
         .sheet(item: Binding(
             get: { pesoParaDiscos.map(PesoIdentificable.init) },
@@ -350,6 +359,20 @@ struct VistaEntrenoEnCurso: View {
                         Capsule()
                             .fill(colorDe(ejercicio))
                             .frame(width: 4, height: 18)
+                        // En el entreno la figura va de icono y no de vídeo:
+                        // cinco bucles a la vez en la misma pantalla no se
+                        // miran y se comen la batería. Al tocarlo se abre.
+                        if FigurasEjercicio.hayFigura(para: ejercicio.nombreEjercicio) {
+                            Button {
+                                figuraAMirar = ejercicio.nombreEjercicio
+                            } label: {
+                                IconoFiguraEjercicio(
+                                    nombreEjercicio: ejercicio.nombreEjercicio,
+                                    color: colorDe(ejercicio), lado: 30)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Ver cómo se hace \(ejercicio.nombreEjercicio)")
+                        }
                         Text(ejercicio.nombreEjercicio)
                             .font(.headline)
                         if seriesHechas(ejercicio) >= ejercicio.seriesObjetivo {
@@ -605,4 +628,38 @@ struct GrupoEjercicios: Identifiable {
     var ejercicios: [EjercicioEntreno]
 
     var esSuperserie: Bool { idSuperserie != nil && ejercicios.count > 1 }
+}
+
+
+/// Nombre de ejercicio envuelto para poder abrir una hoja con `item:`.
+private struct NombreIdentificable: Identifiable {
+    let nombre: String
+    var id: String { nombre }
+}
+
+/// La figura 3D a pantalla casi completa, desde el entreno en curso.
+private struct VistaFiguraEnGrande: View {
+    let nombreEjercicio: String
+    @Environment(\.dismiss) private var cerrar
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 14) {
+                FiguraEjercicio(nombreEjercicio: nombreEjercicio, alto: 300)
+                Text("Así se hace. La figura repite el movimiento en bucle.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                Spacer()
+            }
+            .padding()
+            .navigationTitle(nombreEjercicio)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Listo") { cerrar() }
+                }
+            }
+        }
+    }
 }

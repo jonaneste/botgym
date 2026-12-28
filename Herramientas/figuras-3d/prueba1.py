@@ -1,0 +1,12 @@
+import sys; sys.path.insert(0,'/home/user/trabajo2')
+import bpy, figura, malla, math
+figura.limpiar_escena()
+cuerpo, escala, v, _ = figura.construir_cuerpo()
+esq = malla.esqueleto()
+pos = figura.posiciones_articulaciones(esq, v, escala)
+arm = figura.construir_esqueleto(esq, pos, cuerpo)
+figura.quitar_sueltos(cuerpo)
+figura.suavizar(cuerpo)
+print("verts cuerpo", len(cuerpo.data.vertices), "huesos", len(arm.data.bones))
+print("alto", max(v.co.z for v in cuerpo.data.vertices))
+bpy.ops.wm.save_as_mainfile(filepath="/home/user/trabajo2/figura.blend")
