@@ -370,7 +370,6 @@ struct FilaResumenCarreras: View {
     }
 
     private func textoRitmo(_ segundosPorKm: Double) -> String {
-        let total = Int(segundosPorKm.rounded())
-        return String(format: "%d:%02d", total / 60, total % 60)
+        Carrera.textoDeRitmo(segundosPorKm) ?? "\u{2014}"
     }
 }
