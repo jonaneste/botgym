@@ -324,7 +324,7 @@ struct FilaCarrera: View {
                     if let pulso = carrera.pulsoMedio {
                         HStack(spacing: 3) {
                             Image(systemName: "heart.fill")
-                            Text("\(Int(pulso.rounded()))")
+                            Text("\(LimitesEntrada.entero(pulso))")
                         }
                     }
                 }
@@ -370,7 +370,7 @@ struct FilaResumenCarreras: View {
     }
 
     private func textoRitmo(_ segundosPorKm: Double) -> String {
-        let total = Int(segundosPorKm.rounded())
+        let total = LimitesEntrada.entero(segundosPorKm)
         return String(format: "%d:%02d", total / 60, total % 60)
     }
 }

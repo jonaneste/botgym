@@ -58,7 +58,7 @@ public struct SeriesDeGrupo: Equatable, Sendable, Identifiable {
     /// Series que faltan para el objetivo, redondeadas hacia arriba.
     public var faltan: Int? {
         guard let objetivo, objetivo > 0 else { return nil }
-        return max(0, Int((Double(objetivo) - series).rounded(.up)))
+        return max(0, LimitesEntrada.entero((Double(objetivo) - series).rounded(.up)))
     }
 
     /// Cómo va el grupo **teniendo en cuenta cuánta semana queda**.
@@ -390,7 +390,7 @@ public enum VolumenPlanificado {
     public static func objetivos(_ elementos: [ElementoPlanificado]) -> [GrupoMuscular: Int] {
         var resultado: [GrupoMuscular: Int] = [:]
         for (grupo, series) in seriesPorGrupo(elementos) {
-            let entero = Int(series.rounded(.down))
+            let entero = LimitesEntrada.entero(series.rounded(.down))
             if entero >= 1 { resultado[grupo] = entero }
         }
         return resultado

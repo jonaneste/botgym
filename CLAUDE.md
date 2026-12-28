@@ -45,7 +45,9 @@ o que es infinito, **atrapa**: en Swift eso cierra la app y no se puede
 capturar. Los pesos los escribe el usuario a mano y el volumen es peso ×
 repeticiones, así que hereda cualquier valor absurdo. Usa
 `LimitesEntrada.entero(_:)`, y recorta la entrada en el campo con
-`LimitesEntrada.peso(_:)`.
+`LimitesEntrada.peso(_:)`. `Herramientas/verificar-enteros.py` marca las que
+quedan sin acotar; está verificado contra los siete sitios que lo incumplían
+cuando se añadió.
 
 **No mutes una relación de SwiftData mientras la iteras.** Copia a un `Array`
 ordenado primero y borra después. Al revés, el recorrido se corrompe a mitad.
@@ -92,6 +94,7 @@ swift test                              # tests del núcleo, sin simulador
 node mcp/prueba.mjs                     # protocolo y agregados del MCP
 ./Herramientas/verificar-nucleo.sh
 ./Herramientas/verificar-predicados.py
+./Herramientas/verificar-enteros.py
 ```
 
 **Sin Xcode, CI es el único compilador del proyecto.** El desarrollo se ha
