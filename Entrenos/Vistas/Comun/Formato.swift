@@ -178,6 +178,8 @@ enum Formato {
         if peso > 0 {
             return "\(Formato.peso(peso)) × \(repeticiones)"
         }
-        return "× \(repeticiones)"
+        // Sin peso, el «×» se queda colgando sin nada que multiplicar, y una
+        // dominada legítima se lee igual que un peso que se olvidó escribir.
+        return "\(repeticiones) \(tipo.unidadCorta)"
     }
 }
