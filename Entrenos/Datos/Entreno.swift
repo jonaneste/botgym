@@ -83,9 +83,16 @@ final class Entreno {
 
     // MARK: - Derivados
 
-    /// Duración del entreno. Si sigue en curso, cuenta hasta ahora.
+    /// Duración del entreno. Si sigue en curso, cuenta hasta ahora, **con
+    /// tope**: un entreno que se quedó abierto no lleva corriendo dos meses,
+    /// y sin el tope la pantalla enseñaba 1877:21:00. Ver `EntrenoAbierto`.
     var duracion: TimeInterval {
-        (fechaFin ?? Date()).timeIntervalSince(fechaInicio)
+        EntrenoAbierto.duracionCreible(inicio: fechaInicio, fin: fechaFin)
+    }
+
+    /// `true` si lleva abierto más de lo que dura una sesión de verdad.
+    var estaAbandonado: Bool {
+        estaEnCurso && EntrenoAbierto.estaAbandonado(inicio: fechaInicio)
     }
 
     var duracionFinal: TimeInterval? {
@@ -105,6 +112,47 @@ final class Entreno {
 
     var seriesTotales: Int {
         ejercicios.reduce(0) { $0 + $1.series.count }
+    }
+
+    /// Ejercicios que van a quedar guardados: los que tienen al menos una
+    /// serie marcada con algo dentro.
+    ///
+    /// Es lo que enseña la pantalla de cierre. `ejercicios.count` contaba
+    /// también los que se quedaron vacíos y que el propio cierre borra, así
+    /// que decía «6 ejercicios» justo antes de guardar uno.
+    var ejerciciosConSeries: Int {
+        ejercicios.filter { $0.seriesCompletadas > 0 }.count
+    }
+
+    /// No hay ni una serie con algo anotado.
+    ///
+    /// No vale `seriesCompletadas == 0`: una casilla marcada sin repeticiones
+    /// ni segundos cuenta ahí y no es nada. Es lo que decide si al cerrar se
+    /// guarda el entreno o se descarta.
+    var sinNadaRegistrado: Bool {
+        !ejercicios.contains { ejercicio in
+            ejercicio.series.contains {
+                $0.completada && !RevisionSerie.estaVacia($0.valor, tipo: ejercicio.tipoRegistro)
+            }
+        }
+    }
+
+    /// Series marcadas a las que no se les escribió nada, y que por eso se
+    /// tiran al cerrar.
+    ///
+    /// Tirarlas es lo correcto: una serie sin cifras inflaría el recuento
+    /// semanal sin haber movido un kilo. Lo que no puede ser es tirarlas sin
+    /// decirlo, porque el camino natural **lleva** a dejarlas así: el
+    /// descanso arranca al marcar, así que uno marca nada más terminar la
+    /// serie y escribe mientras descansa. Si en ese momento suena el
+    /// teléfono, la serie se queda marcada y en blanco, y desaparecía del
+    /// historial sin un aviso.
+    var seriesMarcadasSinDatos: Int {
+        ejercicios.reduce(0) { suma, ejercicio in
+            suma + ejercicio.series.filter {
+                $0.completada && RevisionSerie.estaVacia($0.valor, tipo: ejercicio.tipoRegistro)
+            }.count
+        }
     }
 
     /// Todas las series completadas, para alimentar récords y volumen.

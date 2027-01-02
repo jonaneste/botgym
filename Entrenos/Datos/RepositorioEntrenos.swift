@@ -83,6 +83,24 @@ struct RepositorioEntrenos {
         return (try? contexto.fetch(descriptor)) ?? []
     }
 
+    /// El entreno anterior de la misma rutina, para comparar al cerrar.
+    ///
+    /// Se filtra en Swift y no en el predicado: `idRutinaOrigen` es opcional y
+    /// en iOS 17 comparar un UUID opcional dentro de `#Predicate` da
+    /// resultados que no son de fiar. Con el límite puesto, son ocho filas.
+    func anteriorDeLaMismaRutina(_ entreno: Entreno) -> Entreno? {
+        guard let idRutina = entreno.idRutinaOrigen else { return nil }
+        var descriptor = FetchDescriptor<Entreno>(
+            predicate: #Predicate<Entreno> { $0.estadoRaw == rawEntrenoFinalizado },
+            sortBy: [SortDescriptor(\.fechaInicio, order: .reverse)]
+        )
+        descriptor.fetchLimit = 12
+        let candidatos = (try? contexto.fetch(descriptor)) ?? []
+        return candidatos.first {
+            $0.idRutinaOrigen == idRutina && $0.idPublico != entreno.idPublico
+        }
+    }
+
     // MARK: - Ejercicios
 
     func ejercicios() -> [Ejercicio] {
@@ -111,6 +129,38 @@ struct RepositorioEntrenos {
 
     func carpetas() -> [CarpetaRutinas] {
         let descriptor = FetchDescriptor<CarpetaRutinas>(
+            sortBy: [SortDescriptor(\.orden, order: .forward)]
+        )
+        return (try? contexto.fetch(descriptor)) ?? []
+    }
+
+    /// El historial que necesita la rotación para saber en qué plan estás.
+    ///
+    /// Vive aquí y no en cada pantalla porque tres sitios calculaban lo mismo
+    /// y basta con que uno se quede atrás para que dos pantallas digan que el
+    /// plan de ahora es otro.
+    func entrenosParaRotacion(limite: Int = 30) -> [EntrenoEnRotacion] {
+        entrenosFinalizados(limite: limite).compactMap { entreno in
+            guard let nombre = entreno.nombreRutinaOrigen, !nombre.isEmpty else { return nil }
+            return EntrenoEnRotacion(nombreRutina: nombre, fecha: entreno.fechaInicio)
+        }
+    }
+
+    /// Cuándo se cargó cada carpeta, por nombre. Es lo que deja a la rotación
+    /// saber que un plan acaba de entrar.
+    func fechasDeCarpetas() -> [String: Date] {
+        var fechas: [String: Date] = [:]
+        for carpeta in carpetas() {
+            // Con el nombre repetido gana la más nueva, que es la que la
+            // rotación busca.
+            fechas[carpeta.nombre] = max(carpeta.fechaCreacion, fechas[carpeta.nombre] ?? .distantPast)
+        }
+        return fechas
+    }
+
+    /// Todas las rutinas, estén en la carpeta que estén.
+    func rutinas() -> [Rutina] {
+        let descriptor = FetchDescriptor<Rutina>(
             sortBy: [SortDescriptor(\.orden, order: .forward)]
         )
         return (try? contexto.fetch(descriptor)) ?? []

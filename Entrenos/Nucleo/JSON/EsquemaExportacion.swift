@@ -17,6 +17,20 @@ public struct ExportacionCompleta: Codable, Equatable, Sendable {
     /// Carreras importadas de Apple Salud. Van en el mismo archivo para que un
     /// solo JSON contenga todo el entrenamiento, gimnasio y carrera.
     public var carreras: [CarreraExportada]
+    /// Lo que la app sabe y quien lee el archivo no podía deducir: contra qué
+    /// objetivo se cuentan las series de cada grupo, y con qué saltos de carga
+    /// se progresa. Sin esto, un consejo como «sube a 22,5» es una suposición:
+    /// depende de qué mancuernas hay en el gimnasio.
+    public var ajustes: AjustesExportados?
+    /// El plan cargado, con lo que ya se ha cumplido. Va en el archivo para
+    /// que quien aconseja sepa contra qué se compara la semana: «te faltan
+    /// dos entrenos y la tirada larga» no se puede decir sin el plan.
+    public var plan: [DiaPlanExportado]
+    /// Los pesajes corporales, del más antiguo al más reciente. Van aquí y no
+    /// solo como `ajustes.pesoCorporal` porque un número suelto no tiene
+    /// tendencia: con un plan de bajar de peso, lo que hay que poder leer es
+    /// hacia dónde va y a qué ritmo.
+    public var pesajes: [PesajeExportado]
 
     public init(
         version: Int = ExportacionCompleta.versionActual,
@@ -25,7 +39,10 @@ public struct ExportacionCompleta: Codable, Equatable, Sendable {
         ejercicios: [EjercicioExportado],
         carpetas: [CarpetaExportada],
         entrenos: [EntrenoExportado],
-        carreras: [CarreraExportada] = []
+        carreras: [CarreraExportada] = [],
+        ajustes: AjustesExportados? = nil,
+        plan: [DiaPlanExportado] = [],
+        pesajes: [PesajeExportado] = []
     ) {
         self.version = version
         self.generado = generado
@@ -34,6 +51,9 @@ public struct ExportacionCompleta: Codable, Equatable, Sendable {
         self.carpetas = carpetas
         self.entrenos = entrenos
         self.carreras = carreras
+        self.ajustes = ajustes
+        self.plan = plan
+        self.pesajes = pesajes
     }
 
     public static let versionActual = 1
@@ -41,7 +61,7 @@ public struct ExportacionCompleta: Codable, Equatable, Sendable {
     /// Las carreras se añadieron después, así que un archivo de la versión 1
     /// sin ellas sigue siendo válido.
     enum CodingKeys: String, CodingKey {
-        case version, generado, app, ejercicios, carpetas, entrenos, carreras
+        case version, generado, app, ejercicios, carpetas, entrenos, carreras, ajustes, plan, pesajes
     }
 
     public init(from decodificador: Decoder) throws {
@@ -53,10 +73,136 @@ public struct ExportacionCompleta: Codable, Equatable, Sendable {
         carpetas = try contenedor.decode([CarpetaExportada].self, forKey: .carpetas)
         entrenos = try contenedor.decode([EntrenoExportado].self, forKey: .entrenos)
         carreras = try contenedor.decodeIfPresent([CarreraExportada].self, forKey: .carreras) ?? []
+        ajustes = try contenedor.decodeIfPresent(AjustesExportados.self, forKey: .ajustes)
+        plan = try contenedor.decodeIfPresent([DiaPlanExportado].self, forKey: .plan) ?? []
+        pesajes = try contenedor.decodeIfPresent([PesajeExportado].self, forKey: .pesajes) ?? []
+    }
+}
+
+/// Un pesaje en el archivo de exportación.
+public struct PesajeExportado: Codable, Equatable, Sendable {
+    public var id: String
+    public var fecha: Date
+    public var kg: Double
+    public var notas: String?
+
+    public init(id: String, fecha: Date, kg: Double, notas: String? = nil) {
+        self.id = id
+        self.fecha = fecha
+        self.kg = kg
+        self.notas = notas
+    }
+}
+
+/// Un día del plan en el archivo de exportación.
+public struct DiaPlanExportado: Codable, Equatable, Sendable {
+    public var fecha: Date
+    public var tipo: String
+    public var titulo: String
+    public var notas: String
+    /// Kilómetros previstos por el plan.
+    public var km: Double?
+    /// Kilómetros que se corrieron, si se anotaron. Van aparte de los
+    /// previstos a propósito: la diferencia entre lo planeado y lo hecho es
+    /// justo lo que hay que leer para aconsejar.
+    public var kmHechos: Double?
+    public var rutina: String?
+    public var hecho: Bool
+    /// El plan al que pertenece el día.
+    ///
+    /// Sin esto el plan es anónimo para quien lee el archivo: se ven 71 días
+    /// y no se sabe de qué plan son, así que tampoco se puede pedir que se
+    /// borre por su nombre. Es opcional porque los archivos de antes no lo
+    /// llevan.
+    public var plan: String?
+
+    public init(
+        fecha: Date, tipo: String, titulo: String, notas: String = "",
+        km: Double? = nil, kmHechos: Double? = nil, rutina: String? = nil,
+        hecho: Bool = false, plan: String? = nil
+    ) {
+        self.fecha = fecha
+        self.tipo = tipo
+        self.titulo = titulo
+        self.notas = notas
+        self.km = km
+        self.kmHechos = kmHechos
+        self.rutina = rutina
+        self.hecho = hecho
+        self.plan = plan
     }
 }
 
 /// Una carrera en el archivo de exportación.
+/// Los ajustes que hacen falta para interpretar los datos y para aconsejar
+/// con ellos.
+///
+/// No va todo lo de la pantalla de ajustes: las preferencias de vibración o
+/// de notificación no le dicen nada a quien lee el archivo. Van las que
+/// cambian la lectura —cuál es el objetivo semanal de cada grupo— y las que
+/// condicionan un consejo: con qué saltos sube la carga en cada material y
+/// qué mancuernas existen de verdad en el gimnasio.
+public struct AjustesExportados: Codable, Equatable, Sendable {
+    /// Series objetivo por semana, con el grupo muscular como clave.
+    public var objetivosSemanales: [String: Int]
+    public var incrementoBarra: Double
+    public var incrementoPolea: Double
+    public var incrementoMaquina: Double
+    public var incrementoTiempo: Int
+    /// Pesos de mancuerna disponibles, en kg y ordenados.
+    public var mancuernasDisponibles: [Double]
+    /// Lo que pesa la barra, en kg.
+    ///
+    /// Va con los discos y no suelto: sin los dos, quien aconseja no sabe qué
+    /// pesos se pueden montar de verdad y puede proponer un 61 que no existe.
+    public var pesoBarra: Double?
+    /// Discos del gimnasio, en kg, uno por tamaño y de mayor a menor.
+    public var discosDisponibles: [Double]?
+    public var rirPorDefectoMin: Int
+    public var rirPorDefectoMax: Int
+    public var descansoPorDefectoSegundos: Int
+    /// En kg. Cero significa que no se ha puesto, no que pese cero.
+    public var pesoCorporal: Double?
+    /// Peso al que apunta, en kg. `nil` si no ha puesto ninguno: sin esto, un
+    /// consejo sobre el peso tendría que adivinar hacia dónde va.
+    public var objetivoPesoKg: Double?
+    /// Sesiones por semana por debajo de las cuales la semana no se da por
+    /// cumplida. `nil` si lo tiene apagado.
+    public var sesionesMinimasSemana: Int?
+
+    public init(
+        objetivosSemanales: [String: Int],
+        incrementoBarra: Double,
+        incrementoPolea: Double,
+        incrementoMaquina: Double,
+        incrementoTiempo: Int,
+        mancuernasDisponibles: [Double],
+        pesoBarra: Double? = nil,
+        discosDisponibles: [Double]? = nil,
+        rirPorDefectoMin: Int,
+        rirPorDefectoMax: Int,
+        descansoPorDefectoSegundos: Int,
+        pesoCorporal: Double?,
+        objetivoPesoKg: Double? = nil,
+        sesionesMinimasSemana: Int? = nil
+    ) {
+        self.objetivosSemanales = objetivosSemanales
+        self.incrementoBarra = incrementoBarra
+        self.incrementoPolea = incrementoPolea
+        self.incrementoMaquina = incrementoMaquina
+        self.incrementoTiempo = incrementoTiempo
+        self.mancuernasDisponibles = mancuernasDisponibles.sorted()
+        self.pesoBarra = pesoBarra
+        self.discosDisponibles = discosDisponibles?.sorted(by: >)
+        self.rirPorDefectoMin = rirPorDefectoMin
+        self.rirPorDefectoMax = rirPorDefectoMax
+        self.descansoPorDefectoSegundos = descansoPorDefectoSegundos
+        self.pesoCorporal = pesoCorporal
+        self.objetivoPesoKg = objetivoPesoKg
+        self.sesionesMinimasSemana = sesionesMinimasSemana
+    }
+}
+
 public struct CarreraExportada: Codable, Equatable, Sendable {
     public var id: String
     public var fecha: Date
@@ -129,6 +275,9 @@ public struct RutinaExportada: Codable, Equatable, Sendable {
 public struct ElementoExportado: Codable, Equatable, Sendable {
     public var nombre: String
     public var series: Int
+    /// Series de aproximación. Se omite cuando es 0, que es lo normal, para no
+    /// llenar el archivo de ceros.
+    public var calentamiento: Int?
     /// Mismo formato que el importador: "8-10", "15", "30-45s".
     public var reps: String?
     public var rir: String?
@@ -137,11 +286,13 @@ public struct ElementoExportado: Codable, Equatable, Sendable {
     public var superserie: String?
 
     public init(
-        nombre: String, series: Int, reps: String?, rir: String?,
+        nombre: String, series: Int, calentamiento: Int? = nil,
+        reps: String?, rir: String?,
         descanso: Int, notas: String, superserie: String?
     ) {
         self.nombre = nombre
         self.series = series
+        self.calentamiento = calentamiento
         self.reps = reps
         self.rir = rir
         self.descanso = descanso

@@ -197,20 +197,26 @@ extension View {
     }
 }
 
+/// Cierra el teclado numérico, que no trae tecla de retorno.
+///
+/// Hace falta en dos sitios —el botón «Hecho» y al marcar una serie— y la
+/// llamada no es obvia, así que vive en un solo lugar.
+func cerrarTeclado() {
+    #if canImport(UIKit)
+    UIApplication.shared.sendAction(
+        #selector(UIResponder.resignFirstResponder),
+        to: nil, from: nil, for: nil
+    )
+    #endif
+}
+
 /// Barra que cierra el teclado numérico, que no trae tecla de retorno.
 struct BarraTeclado: ViewModifier {
     func body(content: Content) -> some View {
         content.toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button("Hecho") {
-                    #if canImport(UIKit)
-                    UIApplication.shared.sendAction(
-                        #selector(UIResponder.resignFirstResponder),
-                        to: nil, from: nil, for: nil
-                    )
-                    #endif
-                }
+                Button("Hecho") { cerrarTeclado() }
                 .fontWeight(.semibold)
             }
         }

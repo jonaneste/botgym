@@ -134,6 +134,16 @@ struct RepositorioProgreso {
         )
     }
 
+    /// La misma tendencia, partida por región del cuerpo, para pintar la
+    /// gráfica por tramos.
+    func tendenciaSemanalPorRegion(semanas: Int) -> [SeriesDeSemanaYRegion] {
+        let desde = CalendarioEntrenos.ultimasSemanas(semanas).first ?? Date()
+        return ServicioVolumen.seriesPorSemanaYRegion(
+            seriesConEjercicio(desde: desde),
+            semanas: semanas
+        )
+    }
+
     // MARK: - Ejercicios con historial
 
     /// Ejercicios que tienen al menos un entreno registrado, de más reciente a
@@ -154,5 +164,32 @@ struct RepositorioProgreso {
             resultado.append((ejercicio, realizado.fechaEntreno))
         }
         return resultado.map { (ejercicio: $0.0, ultimaVez: $0.1) }
+    }
+
+    // MARK: - Constancia
+
+    /// Sesiones por semana frente al suelo de `Ajustes.sesionesMinimasSemana`.
+    ///
+    /// Cuenta **entrenos terminados**, no series: un plan de varias semanas se
+    /// cae por no ir, no por hacer pocas series un día.
+    func constancia(semanas: Int, hasta fecha: Date = Date()) -> [SemanaDeConstancia] {
+        let ajustes = Ajustes.cargar(en: contexto)
+        let suelo = ajustes.sesionesMinimasSemana
+        // Se piden solo los entrenos de la ventana mirada, y no el historial
+        // entero: con dos años dentro, contar cuatro semanas no tiene por qué
+        // traerse todas las filas.
+        let desde = CalendarioEntrenos.ultimasSemanas(semanas, hasta: fecha).first
+            ?? CalendarioEntrenos.inicioDeSemana(de: fecha)
+        let hastaExclusive = CalendarioEntrenos.inicioDeSemanaSiguiente(de: fecha)
+        let fechas = repositorio
+            .entrenosFinalizados(desde: desde, hasta: hastaExclusive)
+            .map(\.fechaInicio)
+        return ServicioConstancia.ultimasSemanas(
+            fechas,
+            semanas: semanas,
+            suelo: suelo,
+            objetivo: ajustes.sesionesSemanaCompleta,
+            hasta: fecha
+        )
     }
 }

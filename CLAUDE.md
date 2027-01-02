@@ -150,8 +150,10 @@ alcanza:
 1. **Matar la app a mitad de una serie** y reabrirla: el entreno se tiene que
    reanudar con el temporizador de descanso contando bien.
 2. **Reabrir la app y pulsar «Volcar ahora»** en Datos: confirma que el permiso
-   de la carpeta sobrevive al reinicio. Ese arreglo se hizo leyendo código y no
-   se ha ejecutado nunca.
+   de la carpeta sobrevive al reinicio. Pasa en el simulador, y ahí no hace
+   falta iCloud: en el selector, **Explorar → En mi iPhone → Abrir**, sin
+   entrar en ninguna carpeta. En el iPhone queda comprobar que también vale
+   para una carpeta de iCloud Drive, que es la que usa el MCP.
 3. **La notificación de fin de descanso con la pantalla bloqueada.**
 4. Que las gráficas se lean en una pantalla de móvil y que el aviso de récord
    no tape la serie que acabas de marcar.

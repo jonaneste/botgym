@@ -118,7 +118,9 @@ struct VistaEditorRutina: View {
                     Text(elemento.ejercicio?.nombre ?? "Ejercicio borrado")
                         .font(.body)
                         .foregroundStyle(.primary)
-                    Text("\(elemento.resumenObjetivo) · \(Formato.descanso(elemento.descansoSegundos))")
+                    Text(elemento.descansoSegundos > 0
+                        ? "\(elemento.resumenObjetivo) · \(Formato.descanso(elemento.descansoSegundos))"
+                        : elemento.resumenObjetivo)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -139,14 +141,14 @@ struct VistaEditorRutina: View {
                 } label: {
                     Label("Agrupar", systemImage: "link")
                 }
-                .tint(.indigo)
+                .tint(Paleta.carpeta)
             } else {
                 Button {
                     desagrupar(elemento)
                 } label: {
                     Label("Separar", systemImage: "link.badge.plus")
                 }
-                .tint(.orange)
+                .tint(Paleta.aviso)
             }
         }
     }

@@ -12,6 +12,9 @@ enum EsquemaDatos {
         Entreno.self,
         EjercicioEntreno.self,
         SerieRegistrada.self,
+        DiaPlanificado.self,
+        CarreraManual.self,
+        Pesaje.self,
         Ajustes.self,
     ]
 
