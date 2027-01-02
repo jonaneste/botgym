@@ -9,6 +9,8 @@ struct VistaPrincipal: View {
 
     @State private var pestaña: Pestaña = .entreno
     @State private var avisoImportacion: ImportadorAutomatico.Resumen?
+    /// Carpeta a la que «Verlas» manda la pantalla de Rutinas.
+    @State private var carpetaARevelar: String?
     /// El tema elegido. Se lee una vez y se refresca al volver del fondo: los
     /// ajustes solo cambian desde dentro de la app, así que no hace falta
     /// observarlos en cada redibujado.
@@ -26,7 +28,7 @@ struct VistaPrincipal: View {
                     Label("Entreno", systemImage: "figure.strengthtraining.traditional")
                 }
 
-            VistaRutinas()
+            VistaRutinas(carpetaARevelar: $carpetaARevelar)
                 .tag(Pestaña.rutinas)
                 .tabItem {
                     Label("Rutinas", systemImage: "list.bullet.rectangle.fill")
@@ -58,10 +60,15 @@ struct VistaPrincipal: View {
                 AvisoImportacion(resumen: avisoImportacion) {
                     withAnimation { self.avisoImportacion = nil }
                 } alVerlas: {
+                    // La carpeta, no solo la pestaña: con varias cargadas, la
+                    // recién llegada puede estar fuera de pantalla, y estando
+                    // ya en Rutinas cambiar de pestaña no hacía nada.
+                    let carpeta = avisoImportacion.carpetas.sorted().first
                     withAnimation {
                         self.avisoImportacion = nil
                         pestaña = .rutinas
                     }
+                    carpetaARevelar = carpeta
                 }
                 .transition(.move(edge: .top).combined(with: .opacity))
             }

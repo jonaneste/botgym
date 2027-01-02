@@ -3,6 +3,21 @@ import SwiftData
 
 /// Carpetas y rutinas.
 struct VistaRutinas: View {
+    /// Carpeta a la que hay que llevar al usuario nada más abrir la pantalla.
+    ///
+    /// La pone «Verlas» del aviso de importación. Antes ese botón solo
+    /// cambiaba de pestaña, así que con varias carpetas cargadas la recién
+    /// llegada podía quedar fuera de pantalla, y con la pestaña ya abierta no
+    /// hacía absolutamente nada. Un botón que promete enseñarte algo tiene
+    /// que enseñártelo.
+    ///
+    /// Se vacía al usarla, porque es una orden de una vez y no un estado.
+    @Binding var carpetaARevelar: String?
+
+    init(carpetaARevelar: Binding<String?> = .constant(nil)) {
+        self._carpetaARevelar = carpetaARevelar
+    }
+
     @Environment(\.modelContext) private var contexto
     @Environment(ControladorEntreno.self) private var controlador
 
@@ -32,6 +47,7 @@ struct VistaRutinas: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { desplazador in
             List {
                 // Con un entreno abierto todos los «Empezar» se apagan. Antes
                 // la única pista era la pastilla «En curso» de otra fila, que
@@ -73,6 +89,7 @@ struct VistaRutinas: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
+                    .id(carpeta.nombre)
                 }
 
                 if !rutinasSueltas.isEmpty {
@@ -113,6 +130,13 @@ struct VistaRutinas: View {
             .onAppear {
                 buscarLaDeHoy()
                 buscarLaCarpetaActiva()
+                revelarCarpeta(con: desplazador)
+            }
+            // También con la pantalla ya abierta: si ya estás en Rutinas,
+            // «Verlas» no provoca ningún `onAppear`, y era justo el caso en
+            // que el botón no hacía nada.
+            .onChange(of: carpetaARevelar) { _, _ in
+                revelarCarpeta(con: desplazador)
             }
             // Y al cambiar los datos: `onAppear` no vuelve a dispararse al
             // cerrar una hoja, así que crear una carpeta o mover una rutina
@@ -155,6 +179,7 @@ struct VistaRutinas: View {
                 Button("Cancelar", role: .cancel) { rutinaABorrar = nil }
             } message: { rutina in
                 Text("«\(rutina.nombre)» y sus \(rutina.elementos.count) ejercicios planificados. El historial de lo que ya entrenaste no se toca.")
+            }
             }
         }
     }
@@ -254,6 +279,20 @@ struct VistaRutinas: View {
     private func esLaCarpetaActiva(_ carpeta: CarpetaRutinas) -> Bool {
         guard carpetas.filter({ !$0.rutinas.isEmpty }).count > 1 else { return false }
         return carpeta.nombre == nombreCarpetaActiva
+    }
+
+    /// Lleva la lista hasta la carpeta que acaba de llegar, y borra la orden.
+    ///
+    /// Con animación y no de golpe: así se ve el recorrido y queda claro que
+    /// la pantalla se ha movido a otro sitio de la misma lista, en vez de
+    /// parecer que la lista ha cambiado de contenido.
+    private func revelarCarpeta(con desplazador: ScrollViewProxy) {
+        guard let nombre = carpetaARevelar else { return }
+        carpetaARevelar = nil
+        guard carpetas.contains(where: { $0.nombre == nombre }) else { return }
+        withAnimation {
+            desplazador.scrollTo(nombre, anchor: .top)
+        }
     }
 
     /// El mismo cálculo que hace la pantalla de inicio, para que las dos
