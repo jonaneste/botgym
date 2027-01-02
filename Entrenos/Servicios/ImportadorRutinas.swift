@@ -147,6 +147,16 @@ struct ImportadorRutinas {
                     }
                 }
 
+                // El RIR por defecto solo vale para lo que se mide en
+                // repeticiones. Un cardio de calentamiento o una movilidad se
+                // miden en minutos, y ahí «RIR 1-2» dice que llegues casi al
+                // fallo: lo contrario de lo que pone su propia nota. Es un
+                // objetivo de esfuerzo que no escribió nadie. Puesto a mano en
+                // el JSON sí se respeta.
+                let llevaRIR = ejercicio.tipoRegistro != .tiempo
+                let rirMin = elementoDef.rirMin ?? (llevaRIR ? ajustes.rirPorDefectoMin : nil)
+                let rirMax = elementoDef.rirMax ?? (llevaRIR ? ajustes.rirPorDefectoMax : nil)
+
                 let elemento = ElementoRutina(
                     ejercicio: ejercicio,
                     orden: posicion,
@@ -154,8 +164,8 @@ struct ImportadorRutinas {
                     seriesCalentamiento: elementoDef.seriesCalentamiento,
                     objetivoMin: elementoDef.objetivoMin,
                     objetivoMax: elementoDef.objetivoMax,
-                    rirMin: elementoDef.rirMin ?? ajustes.rirPorDefectoMin,
-                    rirMax: elementoDef.rirMax ?? ajustes.rirPorDefectoMax,
+                    rirMin: rirMin,
+                    rirMax: rirMax,
                     descansoSegundos: elementoDef.descansoSegundos,
                     notas: elementoDef.notas,
                     idSuperserie: idSuperserie
